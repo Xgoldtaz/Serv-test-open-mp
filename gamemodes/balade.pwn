@@ -14,6 +14,42 @@ new title[] = "Balade libre | Noel HD";
 
 main() {}
 
+// Nom du fichier sans extension et fonction de controle du filterscript.
+// 0 = absent, 1 = pret, 2 = present mais initialisation incomplete.
+new const BaladeScripts[][] = {"noel"};
+new const BaladeChecks[][] = {"BaladeNoelStatus"};
+new checkTimer;
+new checkName[] = "CheckBaladeScripts";
+forward CheckBaladeScripts();
+
+stock LoadBaladeScripts()
+{
+    new command[96];
+    for(new i=0;i<sizeof BaladeScripts;i++)
+    {
+        if(CallRemoteFunction(BaladeChecks[i],"")) continue;
+        format(command,sizeof command,"loadfs %s",BaladeScripts[i]);
+        printf("[Balade] Chargement de %s.amx",BaladeScripts[i]);
+        SendRconCommand(command);
+    }
+    checkTimer=SetTimer(checkName,1000,false);
+}
+
+public CheckBaladeScripts()
+{
+    checkTimer=0;
+    for(new i=0;i<sizeof BaladeScripts;i++)
+    {
+        switch(CallRemoteFunction(BaladeChecks[i],""))
+        {
+            case 1: printf("[Balade] %s.amx actif.",BaladeScripts[i]);
+            case 2: printf("[Balade] %s.amx non initialise. Verifier les logs du script.",BaladeScripts[i]);
+            default: printf("[Balade] %s.amx sans reponse. Verifier filterscripts et la version AMX.",BaladeScripts[i]);
+        }
+    }
+    return 1;
+}
+
 stock ClearVehicle(playerid)
 {
     new car=personal[playerid];
@@ -63,11 +99,13 @@ public OnGameModeInit()
     SetWeather(2);
     SetWorldTime(12);
     AddPlayerClass(23,City[0][0],City[0][1],City[0][2],City[0][3],0,0,0,0,0,0);
+    LoadBaladeScripts();
     print("[Balade] Mode libre charge.");
     return 1;
 }
 public OnGameModeExit()
 {
+    if(checkTimer) KillTimer(checkTimer);
     for(new i=0;i<MAX_PLAYERS;i++) if(personal[i]) ClearVehicle(i);
     return 1;
 }

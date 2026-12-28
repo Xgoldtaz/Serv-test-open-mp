@@ -12,9 +12,12 @@ Si nécessaire, change FIRST_MODEL pour réserver huit numéros consécutifs
 décroissants. Vérifie aussi les dialogues 28440 à 28442.
 
 Le script est déjà compilé. Pour le modifier, recompile noel.pwn avec Pawno.
-Place le noel.amx fourni dans filterscripts. Ajoute noel à la ligne
-filterscripts existante de server.cfg ou filterscripts/noel à la liste
-pawn.side_scripts dans config.json. Le dossier scriptfiles doit exister
+Place gamemodes/balade.amx et filterscripts/noel.amx dans leurs dossiers.
+Balade charge Noël au démarrage depuis OnGameModeInit. Ne déclare pas
+noel une seconde fois dans pawn.side_scripts ni dans la ligne filterscripts.
+Lance python configurer.py serveur arrêté pour appliquer cette configuration.
+Avec un autre gamemode, utilise python configurer.py --garder-gamemode.
+Le dossier scriptfiles doit exister
 et être accessible en écriture. Redémarre le serveur avant la connexion
 des joueurs. Vérifie la ligne [Noel] dans la console.
 Aucun plugin externe n’est requis

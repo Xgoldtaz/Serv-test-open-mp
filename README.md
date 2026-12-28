@@ -18,9 +18,15 @@ Pour changer de ville ou demander un véhicule, mets-toi à pied dans un endroit
 
 1. Arrête le serveur. Sauvegarde sa configuration et les éventuels anciens fichiers du pack.
 2. Télécharge [le dépôt en ZIP](https://github.com/Xgoldtaz/Serv-test-open-mp/archive/refs/heads/main.zip). Copie le contenu du dossier extrait à côté de ton `omp-server` et de ton `config.json`. Si tu utilises un dossier de modèles personnalisé, place les fichiers de `models/` dans celui-ci.
-3. Lance `python configurer.py` avec Python 3. Le script sauvegarde la configuration, sélectionne **Balade** comme gamemode principal, active les modèles et conserve les autres scripts secondaires. Pour installer uniquement les décorations, utilise `python configurer.py --garder-gamemode`. Sans Python, règle `pawn.main_scripts` sur `["balade 1"]`, ajoute `"filterscripts/noel"` à `pawn.side_scripts` et active `artwork.enable` dans [config.json](https://open.mp/docs/server/config.json).
+3. Lance `python configurer.py` avec Python 3. Le script sauvegarde la configuration, sélectionne **Balade** comme gamemode principal, active les modèles et conserve les autres scripts secondaires. Pour installer uniquement les décorations, utilise `python configurer.py --garder-gamemode`. Sans Python, règle `pawn.main_scripts` sur `["balade 1"]`, retire uniquement `"filterscripts/noel"` de `pawn.side_scripts` et active `artwork.enable` dans [config.json](https://open.mp/docs/server/config.json).
 4. Vérifie que les IDs ci-dessous sont libres. Les modèles sont enregistrés par le script, sans doublon dans artconfig.txt. Redémarre le serveur et vérifie les messages `[Balade]` et `[Noel]` dans la console.
 5. Connecte un client compatible avec les modèles personnalisés. Le menu `/noel` est réservé aux admins RCON. Configure tes accès en local. Ne publie jamais ton config.json ni sa sauvegarde.
+
+## Chargement des filterscripts
+
+Balade lance `loadfs noel` depuis `OnGameModeInit` si le script est absent. Garde **les deux AMX à jour** et laisse `filterscripts/noel.amx` dans son dossier. Une seconde après le démarrage, vérifie le message `[Balade] noel.amx actif.` dans la console. Un redémarrage de Balade conserve le script déjà chargé.
+
+Pour migrer, serveur arrêté, remplace les deux AMX et relance `python configurer.py`. Le script retire les entrées de Noël de `pawn.side_scripts` quand Balade assure le chargement. Les autres entrées restent en place. Avec `--garder-gamemode` et un autre mode, Noël reste dans la configuration. Garde `scriptfiles/noel.db`.
 
 ## Catalogue
 

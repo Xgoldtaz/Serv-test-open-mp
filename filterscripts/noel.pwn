@@ -154,6 +154,12 @@ stock ResetNoel(p,stop)
     }
     return 1;
 }
+forward BaladeNoelStatus();
+public BaladeNoelStatus()
+{
+    return ready ? 1 : 2;
+}
+
 public OnFilterScriptInit()
 {
     new file[32];

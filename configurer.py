@@ -31,7 +31,21 @@ for path in files:
         raise SystemExit(f"Fichier absent ou vide : {path}")
 art["enable"] = True
 art.setdefault("models_path", "models")
-if not any(s.replace(chr(92), "/").lower() in ("filterscripts/noel", "filterscripts/noel.amx", "noel", "noel.amx") for s in side):
+def script_name(value):
+    name = value.strip().replace(chr(92), "/").lower()
+    if name.startswith("./"):
+        name = name[2:]
+    return name[:-4] if name.endswith(".amx") else name
+
+main = pawn.get("main_scripts", [])
+uses_balade = bool(main) and all(
+    script_name(item.split()[0]) in ("balade", "gamemodes/balade")
+    for item in main if item.strip()
+)
+# Balade charge Noel. Avec un autre gamemode, open.mp doit le charger.
+is_noel = {"filterscripts/noel", "noel"}
+side[:] = [item for item in side if script_name(item) not in is_noel]
+if not uses_balade:
     side.append("filterscripts/noel")
 (root / "scriptfiles").mkdir(exist_ok=True)
 if settings == json.loads(before.decode("utf-8-sig")):
