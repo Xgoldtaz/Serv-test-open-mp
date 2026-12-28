@@ -1,0 +1,4 @@
+*.dff binary
+*.txd binary
+*.amx binary
+* -text

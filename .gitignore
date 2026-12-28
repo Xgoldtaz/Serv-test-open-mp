@@ -5,6 +5,8 @@ scriptfiles/*
 *.log
 server.cfg
 config.json
+config.json.*
 .env*
 logs/
 crashinfo*
+__pycache__/
