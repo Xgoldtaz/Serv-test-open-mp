@@ -6,10 +6,10 @@ Sauvegarde tes fichiers et désactive les anciens scripts de guirlande.
 Cette version réutilise le numéro de Comète V2. Ne charge pas les deux.
 Copie le contenu de models dans le dossier des modèles du serveur.
 Active useartwork 1 dans server.cfg ou artwork.enable dans config.json.
-Laisse le script enregistrer les seize modèles (huit animés, huit fixes). Ne double pas les entrées
+Laisse le script enregistrer les 73 modèles (structures, lueurs et groupes de LED). Ne double pas les entrées
 dans artconfig.txt. Vérifie que les IDs -18502 à -18509
-et -18512 à -18519 sont disponibles.
-Si nécessaire, change FIRST_MODEL et FIRST_FIXED pour réserver huit numéros consécutifs
+-18512 à -18519 et -18530 à -18593 sont disponibles.
+Si nécessaire, change FIRST_MODEL, FIRST_GLOW et FIRST_LIGHT pour réserver huit numéros consécutifs
 décroissants. Vérifie aussi les dialogues 28440 à 28442.
 
 Le script est déjà compilé. Pour le modifier, recompile noel.pwn avec Pawno.
@@ -47,6 +47,7 @@ si ton gamemode utilise ses propres grades.
 /noel edit 12           Modifier le placement n° 12
 /noel del 12            Supprimer le placement n° 12 après confirmation
 /noel anim              Activer ou couper l’animation (couleurs fixes)
+/noel etat              Vérifier que l’animation tourne
 /noel cancel            Abandonner l’action ou quitter la sélection
 
 L’ajout crée un objet provisoire 6 m devant toi. Déplace-le avec les axes
@@ -59,20 +60,22 @@ Une petite collision centrale facilite la sélection. Place le motif en hauteur.
 
 3. Migration depuis la V7
 Serveur arrêté, sauvegarde scriptfiles/noel.db et conserve-le en place.
-Remplace ensemble les seize DFF, noel.txd et les deux fichiers noel.amx et
+Remplace ensemble tous les DFF, noel.txd et les deux fichiers noel.amx et
 noel.pwn. Garde tes IDs et tes éventuelles adaptations dans la source, puis
 recompile si tu les as modifiées. Relance le serveur et reconnecte les clients.
 Les placements sont globaux et partagés entre les mondes. La limite du pack
 est de 128 placements, sous réserve de places disponibles dans le pool global.
 
 4. Qualité et performances
-La lumière et ses halos sont intégrés aux modèles, de jour comme de nuit.
-L’animation UV est contenue dans les DFF et jouée par le client : le serveur
-n’envoie aucun changement de couleur. N’utilise pas SetObjectMaterial sur ces
-modèles : cela retire leur éclairage intégré et les rend noirs.
-Les fichiers *_f.dff sont les versions à couleurs fixes de /noel anim. Ce
-réglage revient à « animé » après un redémarrage (voir animNoel dans noel.pwn).
+Chaque décoration est faite de plusieurs objets superposés : la structure
+(nom.dff), une lueur fixe (nom_g.dff) et 7 ou 8 groupes de LED allumées
+(nom_0.dff à nom_7.dff). Le script allume et éteint les groupes en séquence.
+Un groupe éteint est rangé 75 m sous la décoration.
+Les groupes contiennent aussi les halos et les reflets colorés au sol. Ces
+reflets n’apparaissent que la nuit, sur une décoration posée droite.
+Les lumières existent seulement si un joueur est à moins de 110 m, pour 48
+décorations au plus (NEAR_DIST et MAX_LIT dans noel.pwn).
+N’utilise pas SetObjectMaterial sur ces modèles : cela les rend noirs.
 Les collisions sont des petites boîtes qui suivent la forme des décorations.
-Le catalogue lit les mêmes DFF et TXD que le jeu et peut afficher les
-collisions. Le rendu exact des transparences dépend du client.
+Le catalogue lit les mêmes modèles et séquences. Son rendu est indicatif.
 Vérifie aussi la sauvegarde des placements après redémarrage.

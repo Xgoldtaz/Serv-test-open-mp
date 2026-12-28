@@ -9,13 +9,43 @@
 #define D_MODELS 28441
 #define D_CONFIRM 28442
 #define MSG(%0,%1) SendClientMessage(%0,0xC5E7FFFF,%1)
-// Modele de base : petit objet, sans grande collision (19379 est un mur).
-#define BASE_MODEL 19586
+// Le modele de base transmet ses drapeaux d'affichage au modele personnalise.
+// 19059 : objet opaque ordinaire, pour la structure.
+// 19605 : transparence sans ecriture de profondeur, pour les lueurs.
+#define BASE_MODEL 19059
+#define BASE_LIGHT 19605
 #define SPAWN_DIST 6.0
-// true : modeles animes par le client. false : modeles a couleurs fixes.
-new bool:animNoel=true;
 #define FIRST_MODEL (-18502)
-#define FIRST_FIXED (-18512)
+#define FIRST_GLOW (-18512)
+#define FIRST_LIGHT (-18530)
+#define GROUPS 8
+#define GLOW 8
+// Une decoration n'a ses lumieres que si un joueur est a moins de NEAR_DIST.
+#define NEAR_DIST 110.0
+#define MAX_LIT 48
+#define STEP_MS 125
+#define STEP_BUDGET 80
+// Un groupe eteint est range sous la carte, au-dela de la portee de ses halos.
+#define HIDE_Z 75.0
+new bool:animNoel=true;
+new lights[LIMIT_NOEL][GROUPS+1],shown[LIMIT_NOEL],bool:litNoel[LIMIT_NOEL];
+new moveCount;
+new stepNoel,scanNoel,litCount,timerStep,timerNear;
+new tickStep[]="LightTick",tickNear[]="NearTick";
+forward LightTick();
+forward NearTick();
+new const GroupCount[] = {7,7,7,7,8,7,7,7};
+// Sequences : 40 pas de 125 ms, un bit par groupe de LED allume.
+new const Steps[8][40] = {
+    {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
+    {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
+    {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
+    {19,19,19,38,38,38,76,76,76,25,25,25,50,50,50,100,100,100,73,73,19,19,19,38,38,38,76,76,76,25,25,25,50,50,50,100,100,100,73,73},
+    {64,65,65,67,198,134,140,152,176,240,96,96,96,96,224,160,160,160,128,192,64,65,65,67,198,134,140,152,176,240,96,96,96,96,224,160,160,160,128,192},
+    {1,1,9,9,73,73,75,66,82,18,82,82,86,68,100,36,36,36,36,0,0,0,127,127,127,127,127,127,127,127,127,63,63,63,63,63,0,0,0,0},
+    {1,1,3,3,3,7,6,6,14,12,12,28,24,24,56,48,48,48,96,96,96,64,64,64,96,96,112,80,88,72,76,4,6,2,3,1,1,0,0,0},
+    {1,1,1,3,3,3,2,6,6,6,4,12,44,44,40,56,56,56,48,80,80,80,64,64,64,64,0,96,96,127,127,127,127,127,96,96,0,0,0,0}
+};
 
 enum { FREE_NOEL, PICK_EDIT, PICK_DEL, MOVING, ASK_DEL }
 new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo"};
@@ -51,37 +81,106 @@ stock SqlRun(sql[])
     return 1;
 }
 // Aucun SetObjectMaterial ici : changer une couleur retire l'eclairage
-// integre au modele et le rend noir. L'animation est dans les fichiers DFF.
+// integre au modele et le rend noir. Les LED allumees sont des objets a part.
 stock SpawnNoel(i,k,Float:x,Float:y,Float:z,Float:a,Float:b,Float:c)
 {
-    new o=CreateObject((animNoel ? FIRST_MODEL : FIRST_FIXED)-k,x,y,z,a,b,c,120.0);
+    new o=CreateObject(FIRST_MODEL-k,x,y,z,a,b,c,120.0);
     if (o==INVALID_OBJECT_ID || !o) return 0;
     obj[i]=o;
     kind[i]=k;
     return 1;
 }
-// Recree les decorations avec l'autre jeu de modeles.
+// Groupes allumes au pas courant. Chaque decoration est un peu decalee.
+stock MaskNoel(i)
+{
+    if(!animNoel) return 0xFF;
+    return Steps[kind[i]][(stepNoel+i*7)%40];
+}
+stock LightsOff(i)
+{
+    if(!litNoel[i]) return 0;
+    for(new g=0;g<=GROUPS;g++)
+    {
+        if(lights[i][g]) DestroyObject(lights[i][g]);
+        lights[i][g]=0;
+    }
+    litNoel[i]=false;
+    shown[i]=0;
+    litCount--;
+    return 1;
+}
+stock LightsOn(i)
+{
+    if(litNoel[i] || litCount>=MAX_LIT) return 0;
+    new Float:x,Float:y,Float:z,Float:a,Float:b,Float:c,k=kind[i];
+    GetObjectPos(obj[i],x,y,z);
+    GetObjectRot(obj[i],a,b,c);
+    litNoel[i]=true;
+    litCount++;
+    shown[i]=MaskNoel(i);
+    for(new g=0;g<=GROUPS;g++)
+    {
+        lights[i][g]=0;
+        if(g!=GLOW && g>=GroupCount[k]) continue;
+        new model=(g==GLOW) ? FIRST_GLOW-k : FIRST_LIGHT-k*GROUPS-g;
+        new bool:on=(g==GLOW || ((shown[i]>>g)&1));
+        new o=CreateObject(model,x,y,on ? z : z-HIDE_Z,a,b,c,120.0);
+        if(o==INVALID_OBJECT_ID || !o)
+        {
+            LightsOff(i);
+            return 0;
+        }
+        lights[i][g]=o;
+    }
+    return 1;
+}
+public LightTick()
+{
+    stepNoel=(stepNoel+1)%40;
+    new budget=STEP_BUDGET;
+    for(new n=0;n<LIMIT_NOEL && budget>0;n++)
+    {
+        new i=scanNoel;
+        scanNoel=(scanNoel+1)%LIMIT_NOEL;
+        if(!litNoel[i]) continue;
+        new mask=MaskNoel(i),diff=mask^shown[i],up=diff&mask,down=diff&shown[i];
+        if(!diff) continue;
+        new Float:x,Float:y,Float:z;
+        GetObjectPos(obj[i],x,y,z);
+        // Allumer avant d'eteindre, pour ne jamais laisser de trou noir.
+        for(new g=0;g<GROUPS;g++) if(((up>>g)&1) && lights[i][g]) { SetObjectPos(lights[i][g],x,y,z); budget--; }
+        for(new g=0;g<GROUPS;g++) if(((down>>g)&1) && lights[i][g]) { SetObjectPos(lights[i][g],x,y,z-HIDE_Z); budget--; }
+        shown[i]=mask;
+        moveCount++;
+    }
+    return 1;
+}
+public NearTick()
+{
+    for(new i=0;i<LIMIT_NOEL;i++)
+    {
+        if(!obj[i]) continue;
+        new bool:near=false;
+        if(!owner[i] || mode[owner[i]-1]!=MOVING)
+        {
+            new Float:x,Float:y,Float:z;
+            GetObjectPos(obj[i],x,y,z);
+            for(new p=0;p<MAX_PLAYERS;p++) if(IsPlayerConnected(p) && IsPlayerInRangeOfPoint(p,NEAR_DIST,x,y,z)) { near=true; break; }
+        }
+        if(near) LightsOn(i);
+        else LightsOff(i);
+    }
+    return 1;
+}
 stock SwitchNoel(p)
 {
-    for(new i=0;i<LIMIT_NOEL;i++) if(obj[i] && owner[i])
-        return MSG(p,"Une decoration est en cours de modification. Reessaie ensuite.");
     animNoel=!animNoel;
-    new lost;
-    for(new i=0;i<LIMIT_NOEL;i++) if(obj[i])
-    {
-        new Float:x,Float:y,Float:z,Float:a,Float:b,Float:c;
-        GetObjectPos(obj[i],x,y,z);
-        GetObjectRot(obj[i],a,b,c);
-        DestroyObject(obj[i]);
-        obj[i]=0;
-        if(!SpawnNoel(i,kind[i],x,y,z,a,b,c)) lost++;
-    }
-    if(lost) return MSG(p,"Certaines decorations n'ont pas pu etre recreees. Redemarre le serveur.");
     if(animNoel) return MSG(p,"Animation activee.");
-    return MSG(p,"Animation coupee : couleurs fixes.");
+    return MSG(p,"Animation coupee : toutes les LED restent allumees.");
 }
 stock RemoveNoel(i)
 {
+    LightsOff(i);
     if(obj[i]) DestroyObject(obj[i]);
     obj[i]=0;
     draft[i]=false;
@@ -114,22 +213,25 @@ public BaladeNoelStatus()
     return ready ? 1 : 2;
 }
 
+stock LoadNoel(baseid,id,const file[])
+{
+    if(AddSimpleModel(-1,baseid,id,file,"noel.txd")) return 1;
+    printf("[Noel] Echec modele %s. Verifier artwork, ID et fichiers.",file);
+    return 0;
+}
 public OnFilterScriptInit()
 {
     new file[32];
     for(new k=0;k<sizeof Names;k++)
     {
         format(file,sizeof file,"%s.dff",Names[k]);
-        if(!AddSimpleModel(-1,BASE_MODEL,FIRST_MODEL-k,file,"noel.txd"))
+        if(!LoadNoel(BASE_MODEL,FIRST_MODEL-k,file)) return 0;
+        format(file,sizeof file,"%s_g.dff",Names[k]);
+        if(!LoadNoel(BASE_LIGHT,FIRST_GLOW-k,file)) return 0;
+        for(new g=0;g<GroupCount[k];g++)
         {
-            printf("[Noel] Echec modele %s. Verifier artwork, ID et fichiers.",file);
-            return 0;
-        }
-        format(file,sizeof file,"%s_f.dff",Names[k]);
-        if(!AddSimpleModel(-1,BASE_MODEL,FIRST_FIXED-k,file,"noel.txd"))
-        {
-            printf("[Noel] Echec modele %s. Verifier artwork, ID et fichiers.",file);
-            return 0;
+            format(file,sizeof file,"%s_%d.dff",Names[k],g);
+            if(!LoadNoel(BASE_LIGHT,FIRST_LIGHT-k*GROUPS-g,file)) return 0;
         }
     }
     base=db_open(txtNoel15);
@@ -152,12 +254,16 @@ public OnFilterScriptInit()
         return 0;
     }
     ready=true;
+    timerStep=SetTimer(tickStep,STEP_MS,true);
+    timerNear=SetTimer(tickNear,1000,true);
     printf("[Noel] %d decorations chargees.",count);
     return 1;
 }
 public OnFilterScriptExit()
 {
     ready=false;
+    if(timerStep) KillTimer(timerStep);
+    if(timerNear) KillTimer(timerNear);
     for(new p=0;p<MAX_PLAYERS;p++) if(mode[p]) ResetNoel(p,1);
     for(new i=0;i<LIMIT_NOEL;i++) RemoveNoel(i);
     if(base) db_close(base);
@@ -196,6 +302,7 @@ stock BeginNoel(p,i,action)
     else
     {
         mode[p]=MOVING;
+        LightsOff(i);
         if(!EditObject(p,obj[i])) return ResetNoel(p,0);
         MSG(p,"Deplace ou tourne la decoration. Disquette pour valider, Echap pour annuler.");
     }
@@ -257,6 +364,12 @@ public OnPlayerCommandText(playerid,cmdtext[])
         return PickNoel(p,action);
     }
     if(!strcmp(cmd,"anim",true)) return SwitchNoel(p);
+    if(!strcmp(cmd,"etat",true))
+    {
+        new line[128];
+        format(line,sizeof line,"Animation %s | decorations eclairees : %d | pas %d/40 | changements envoyes : %d",animNoel ? ("active") : ("coupee"),litCount,stepNoel,moveCount);
+        return MSG(p,line);
+    }
     if(!strcmp(cmd,"list",true))
     {
         new line[96],Float:x,Float:y,Float:z,found;
@@ -271,7 +384,7 @@ public OnPlayerCommandText(playerid,cmdtext[])
         if(!found) MSG(p,"Aucune decoration dans les 35 metres.");
         return 1;
     }
-    return MSG(p,"/noel [add | edit | del | list | anim | cancel]");
+    return MSG(p,"/noel [add | edit | del | list | anim | etat | cancel]");
 }
 public OnPlayerSelectObject(playerid,type,objectid,modelid,Float:fX,Float:fY,Float:fZ)
 {
@@ -281,8 +394,11 @@ public OnPlayerSelectObject(playerid,type,objectid,modelid,Float:fX,Float:fY,Flo
     if(!Allowed(p)) return 1;
     if(type==SELECT_OBJECT_GLOBAL_OBJECT)
     {
-        for(new i=0;i<LIMIT_NOEL;i++) if(obj[i] && obj[i]==objectid)
-            return BeginNoel(p,i,action);
+        for(new i=0;i<LIMIT_NOEL;i++) if(obj[i])
+        {
+            if(obj[i]==objectid) return BeginNoel(p,i,action);
+            for(new g=0;g<=GROUPS;g++) if(lights[i][g] && lights[i][g]==objectid) return BeginNoel(p,i,action);
+        }
     }
     return MSG(p,"Objet hors pack. Utilise /noel list pour retrouver les numeros.");
 }
