@@ -14,7 +14,6 @@
 // 19605 : transparence sans ecriture de profondeur, pour les lueurs.
 #define BASE_MODEL 19059
 #define BASE_LIGHT 19605
-#define SPAWN_DIST 6.0
 #define FIRST_MODEL (-18502)
 #define FIRST_GLOW (-18512)
 #define FIRST_LIGHT (-18530)
@@ -34,9 +33,9 @@ new stepNoel,scanNoel,litCount,timerStep,timerNear;
 new tickStep[]="LightTick",tickNear[]="NearTick";
 forward LightTick();
 forward NearTick();
-new const GroupCount[] = {7,7,7,7,8,7,7,7};
+new const GroupCount[] = {7,7,7,7,8,7,7,7,8};
 // Sequences : 40 pas de 125 ms, un bit par groupe de LED allume.
-new const Steps[8][40] = {
+new const Steps[9][40] = {
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
@@ -44,13 +43,17 @@ new const Steps[8][40] = {
     {64,65,65,67,198,134,140,152,176,240,96,96,96,96,224,160,160,160,128,192,64,65,65,67,198,134,140,152,176,240,96,96,96,96,224,160,160,160,128,192},
     {9,9,9,9,73,73,91,82,82,18,82,82,118,100,100,36,36,36,36,0,0,0,127,127,127,127,127,127,127,127,127,63,63,63,63,63,0,0,0,0},
     {1,1,3,3,3,7,6,6,14,12,12,28,24,24,56,48,48,48,96,96,96,64,64,64,96,96,112,80,88,72,76,4,6,2,3,1,1,0,0,0},
-    {1,1,1,3,3,3,2,6,6,6,4,12,44,44,40,56,56,56,48,80,80,80,64,64,64,64,0,96,96,127,127,127,127,127,96,96,0,0,0,0}
+    {1,1,1,3,3,3,2,6,6,6,4,12,44,44,40,56,56,56,48,80,80,80,64,64,64,64,0,96,96,127,127,127,127,127,96,96,0,0,0,0},
+    {33,33,1,3,67,71,7,14,46,60,28,24,88,208,144,129,33,33,3,3,71,71,14,14,60,60,24,24,80,80,159,159,191,191,159,159,223,64,0,0}
 };
 
 enum { FREE_NOEL, PICK_EDIT, PICK_DEL, MOVING, ASK_DEL }
-new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo"};
+new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo","astrale"};
 // Milieu de chaque modele sur son axe X, pour le centrer devant le joueur.
-new const Float:CenterX[] = {-0.51,-0.94,-0.94,-0.94,-0.59,-0.65,-0.65,0.60};
+new const Float:CenterX[] = {-0.51,-0.94,-0.94,-0.94,-0.59,-0.65,-0.65,0.60,0.0};
+// Distance devant le joueur et hauteur a l'apparition. Astrale traverse la rue.
+new const Float:SpawnDist[] = {6.0,6.0,6.0,6.0,6.0,6.0,6.0,6.0,12.0};
+new const Float:SpawnUp[] = {0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4.5};
 new DB:base, bool:ready;
 new obj[LIMIT_NOEL], kind[LIMIT_NOEL], owner[LIMIT_NOEL], bool:draft[LIMIT_NOEL];
 new mode[MAX_PLAYERS], target[MAX_PLAYERS];
@@ -62,7 +65,7 @@ new txtNoel5[] = "Ajouter\nModifier\nSupprimer\nLister les decorations proches";
 new txtNoel6[] = "Choisir";
 new txtNoel7[] = "Fermer";
 new txtNoel8[] = "Noel | Modeles";
-new txtNoel9[] = "1. Comete\n2. Flocon\n3. Sapin\n4. Couronne\n5. Aurore\n6. Cascade\n7. Zenith\n8. Duo";
+new txtNoel9[] = "1. Comete\n2. Flocon\n3. Sapin\n4. Couronne\n5. Aurore\n6. Cascade\n7. Zenith\n8. Duo\n9. Astrale";
 new txtNoel10[] = "Placer";
 new txtNoel11[] = "Retour";
 new txtNoel12[] = "/noel";
@@ -310,13 +313,13 @@ stock BeginNoel(p,i,action)
 }
 stock AddNoel(p,k)
 {
-    if(k<0 || k>=sizeof Names) return MSG(p,"Modeles : 1 comete, 2 flocon, 3 sapin, 4 couronne, 5 aurore, 6 cascade, 7 zenith, 8 duo.");
+    if(k<0 || k>=sizeof Names) return MSG(p,"Modeles : 1 comete, 2 flocon, 3 sapin, 4 couronne, 5 aurore, 6 cascade, 7 zenith, 8 duo, 9 astrale.");
     new Float:x,Float:y,Float:z,Float:a;
     GetPlayerPos(p,x,y,z);
     GetPlayerFacingAngle(p,a);
     for(new i=0;i<LIMIT_NOEL;i++) if(!obj[i])
     {
-        if(!SpawnNoel(i,k,x-SPAWN_DIST*floatsin(a,degrees)-CenterX[k]*floatcos(a,degrees),y+SPAWN_DIST*floatcos(a,degrees)-CenterX[k]*floatsin(a,degrees),z,0.0,0.0,a)) return MSG(p,"Creation impossible. Verifie la limite des objets.");
+        if(!SpawnNoel(i,k,x-SpawnDist[k]*floatsin(a,degrees)-CenterX[k]*floatcos(a,degrees),y+SpawnDist[k]*floatcos(a,degrees)-CenterX[k]*floatsin(a,degrees),z+SpawnUp[k],0.0,0.0,a)) return MSG(p,"Creation impossible. Verifie la limite des objets.");
         draft[i]=true;
         return BeginNoel(p,i,PICK_EDIT);
     }

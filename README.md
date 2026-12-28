@@ -42,8 +42,9 @@ Ouvre `Catalogue-Noel-HD.html` localement dans un navigateur compatible WebGL 2.
 | Cascade | `/noel add 6` | -18507 |
 | Zénith | `/noel add 7` | -18508 |
 | Duo | `/noel add 8` | -18509 |
+| Astrale (traverse de rue, 12 m) | `/noel add 9` | -18510 |
 
-Les IDs -18512 à -18519 et -18530 à -18593 sont réservés aux lueurs et aux groupes de LED. `/noel etat` indique si l’animation tourne.
+Les IDs -18512 à -18520 et -18530 à -18601 sont réservés aux lueurs et aux groupes de LED. `/noel etat` indique si l’animation tourne.
 
 Tu peux aussi utiliser le nom, par exemple `/noel add aurore`. Déplace l’objet et valide avec la disquette. Utilise `/noel edit`, `/noel del`, `/noel list`, `/noel anim` (animation ou LED fixes) et `/noel cancel`. Conserve `scriptfiles/noel.db` lors des mises à jour.
 
