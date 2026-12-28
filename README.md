@@ -1,13 +1,25 @@
-# Serveur de test open.mp · Noël HD
+# Open.mp · Balade libre et Noël HD
 
-Huit décorations animées pour GTA San Andreas. Le dépôt contient les modèles, les textures, le script compilé et sa source Pawn. Il s’ajoute à une installation open.mp existante. Le serveur et le gamemode restent à fournir séparément.
+Le gamemode **Balade** démarre à Pershing Square, Los Santos. Choisis « Spawn » à la connexion. Tu peux te déplacer sans inscription, à pied ou en véhicule. Les fichiers Pawn et AMX sont dans [gamemodes](gamemodes). Le serveur open.mp lui-même doit être installé séparément.
+
+| Commande | Fonction |
+| --- | --- |
+| `/voiture` ou `/car` | Infernus |
+| `/moto` | NRG-500 |
+| `/heli` | Maverick |
+| `/retirer` | Retirer ton véhicule |
+| `/ls`, `/sf`, `/lv` | Aller à Los Santos, San Fierro ou Las Venturas |
+| `/jour`, `/nuit` | Régler ton heure personnelle |
+| `/aide` | Afficher les commandes |
+
+Pour changer de ville ou demander un véhicule, mets-toi à pied dans un endroit dégagé. Chaque joueur peut avoir un véhicule à la fois. Il disparaît à la déconnexion. Après une mort, tu réapparais dans la dernière ville choisie.
 
 ## Installation
 
 1. Arrête le serveur. Sauvegarde sa configuration et les éventuels anciens fichiers du pack.
 2. Télécharge [le dépôt en ZIP](https://github.com/Xgoldtaz/Serv-test-open-mp/archive/refs/heads/main.zip). Copie le contenu du dossier extrait à côté de ton `omp-server` et de ton `config.json`. Si tu utilises un dossier de modèles personnalisé, place les fichiers de `models/` dans celui-ci.
-3. Lance `python configurer.py` avec Python 3. Le script sauvegarde le fichier d’origine, active les modèles et ajoute `filterscripts/noel` à `pawn.side_scripts`. Il conserve le gamemode, les autres scripts et les paramètres RCON. Si tu préfères le faire à la main, consulte [la notice](Installation.txt) et la [configuration officielle](https://open.mp/docs/server/config.json).
-4. Vérifie que les IDs ci-dessous sont libres. Les modèles sont enregistrés par le script, sans doublon dans artconfig.txt. Redémarre le serveur et vérifie le message `[Noel]` dans la console.
+3. Lance `python configurer.py` avec Python 3. Le script sauvegarde la configuration, sélectionne **Balade** comme gamemode principal, active les modèles et conserve les autres scripts secondaires. Pour installer uniquement les décorations, utilise `python configurer.py --garder-gamemode`. Sans Python, règle `pawn.main_scripts` sur `["balade 1"]`, ajoute `"filterscripts/noel"` à `pawn.side_scripts` et active `artwork.enable` dans [config.json](https://open.mp/docs/server/config.json).
+4. Vérifie que les IDs ci-dessous sont libres. Les modèles sont enregistrés par le script, sans doublon dans artconfig.txt. Redémarre le serveur et vérifie les messages `[Balade]` et `[Noel]` dans la console.
 5. Connecte un client compatible avec les modèles personnalisés. Le menu `/noel` est réservé aux admins RCON. Configure tes accès en local. Ne publie jamais ton config.json ni sa sauvegarde.
 
 ## Catalogue
