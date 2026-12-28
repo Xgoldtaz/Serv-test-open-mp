@@ -10,12 +10,14 @@
 #define D_CONFIRM 28442
 #define MSG(%0,%1) SendClientMessage(%0,0xC5E7FFFF,%1)
 #define CASCADE 5
-#define HD_BUDGET 96
+// Au plus 24 changements de materiau toutes les 200 ms (120 par seconde).
+#define HD_BUDGET 24
+#define ANIM_MS 200
+new bool:animNoel=true;
 new previousTint[LIMIT_NOEL][16],nextNoel,clockNoel;
 new lastFlash[LIMIT_NOEL];
 
 new const colorsNoel[] = {0xFF506DDB,0xFF638EFF,0xFF80B6FF,0xFFACDBFF,0xFFDAF5FF,0xFFFFFFFF};
-new const haloNoel[] = {0x28FFFFFF,0x4AFFFFFF,0x70FFFFFF,0x99FFFFFF,0xCAFFFFFF,0xFFFFFFFF};
 #define DUO 7
 new const glace[] = {0xFF659EB6,0xFF7DC0D9,0xFF96E1FA,0xFFB5EBFF,0xFFDAF8FF,0xFFFFFFFF};
 new const orDuo[] = {0xFFCF7913,0xFFEE9419,0xFFFFA821,0xFFFFBE35,0xFFFFD661,0xFFFFF1AC};
@@ -118,7 +120,6 @@ stock SpawnNoel(i,k,Float:x,Float:y,Float:z,Float:a,Float:b,Float:c)
     {
         for(new m=8;m<=12;m++) SetObjectMaterial(o,m,-1,txtNoel0,txtNoel0,ARC_BASE);
         SetObjectMaterial(o,13,-1,txtNoel0,txtNoel0,STAR_BASE);
-        SetObjectMaterial(o,14,-1,txtNoel0,txtNoel0,0x01FFFFFF);
     }
     for(new h=0;h<16;h++) previousTint[i][h]=0;
     lastFlash[i]=-1;
@@ -193,7 +194,7 @@ public OnFilterScriptInit()
     }
     clockNoel=GetTickCount() & 0x7FFFFFFF;
     ready=true;
-    timerA=SetTimer(tickNameA,50,true);
+    timerA=SetTimer(tickNameA,ANIM_MS,true);
     timerNoel=SetTimer(txtNoel18,1000,true);
     printf("[Noel] %d decorations chargees.",count);
     return 1;
@@ -255,32 +256,40 @@ stock PulseNoel(delta,width)
     if(t<=0) return 0;
     return t*t*(300-2*t)/10000;
 }
+// Couleurs fixes, utilisees quand l'animation est coupee.
+stock StaticNoel(i)
+{
+    new k=kind[i];
+    for(new m=1;m<=7;m++)
+        TintNoel(i,m,k>=CASCADE ? ToneNoel(k,m-1,3) : (k==AURORE ? WHITE_NOEL : CIEL));
+    if(k==AURORE) for(new m=8;m<=13;m++) TintNoel(i,m,WHITE_NOEL);
+    return 1;
+}
+// Paliers de 25 % : moins d'envois et pas de micro-variations.
+stock StepNoel(x) return ((x+12)/25)*25;
+
 public AuroreTick()
 {
     budget=HD_BUDGET;
     new now=GetTickCount() & 0x7FFFFFFF;
     new ms=(now-clockNoel)&0x7FFFFFFF;
-    if(ms>=12000) { clockNoel=(now-ms%12000)&0x7FFFFFFF; ms=ms%12000; }
+    if(ms>=24000) { clockNoel=(now-ms%24000)&0x7FFFFFFF; ms=ms%24000; }
     for(new scan=0;scan<LIMIT_NOEL;scan++)
     {
         new i=nextNoel;
         nextNoel=(nextNoel+1)%LIMIT_NOEL;
         if(!obj[i] || !visibleNoel[i]) continue;
         new k=kind[i];
-        if(k>=CASCADE)
+        if(!animNoel) StaticNoel(i);
+        else if(k>=CASCADE)
         {
-            new f=(ms/100)%40,g=(f+1)%40,offset=(k-CASCADE)*7;
-            for(new j=0;j<7;j++)
-            {
-                new v=sequenceNoel[f][offset+j],w=sequenceNoel[g][offset+j];
-                TintNoel(i,j+1,BlendNoel(ToneNoel(k,j,v),ToneNoel(k,j,w),ms%100));
-                TintNoel(i,j+8,BlendNoel(haloNoel[v],haloNoel[w],ms%100));
-            }
+            new f=(ms/ANIM_MS)%40,offset=(k-CASCADE)*7;
+            for(new j=0;j<7;j++) TintNoel(i,j+1,ToneNoel(k,j,sequenceNoel[f][offset+j]));
         }
         else if(k==AURORE)
         {
             new t=ms%3000;
-            if(lastFlash[i]!=ms/100)
+            if(lastFlash[i]!=ms/600)
             {
                 new pool[7],n=0;
                 for(new m=1;m<=7;m++) if(m!=lastA[i] && m!=lastB[i]) pool[n++]=m;
@@ -288,28 +297,27 @@ public AuroreTick()
                 lastA[i]=pool[pick];
                 pool[pick]=pool[n-1];
                 lastB[i]=(random(100)<45) ? pool[random(n-1)] : 0;
-                lastFlash[i]=ms/100;
+                lastFlash[i]=ms/600;
             }
             for(new m=1;m<=7;m++)
                 TintNoel(i,m,(m==lastA[i] || m==lastB[i]) ? WHITE_NOEL : VEILLE);
             for(new j=0;j<5;j++)
-                TintNoel(i,8+j,BlendNoel(ARC_BASE,WHITE_NOEL,PulseNoel(t-100-j*200,280)));
+                TintNoel(i,8+j,BlendNoel(ARC_BASE,WHITE_NOEL,StepNoel(PulseNoel(t-100-j*200,400))));
             new power=100;
             if(t<1000) power=0;
-            else if(t<1150) power=(t-1000)*100/150;
-            else if(t>2850) power=(3000-t)*100/150;
-            TintNoel(i,13,BlendNoel(STAR_BASE,WHITE_NOEL,power));
-            TintNoel(i,14,BlendNoel(0x01FFFFFF,WHITE_NOEL,power));
+            else if(t<1600) power=(t-1000)*100/600;
+            else if(t>2400) power=(3000-t)*100/600;
+            TintNoel(i,13,BlendNoel(STAR_BASE,WHITE_NOEL,StepNoel(power)));
         }
         else
         {
             for(new j=0;j<7;j++)
             {
-                new x=PulseNoel(ms%2400-200-j*240,410);
+                new x=StepNoel(PulseNoel(ms%2400-200-j*240,410));
                 TintNoel(i,j+1,x<50 ? BlendNoel(BLEU,CIEL,2*x) : BlendNoel(CIEL,FLASH,2*x-100));
             }
         }
-        if(budget<16) break;
+        if(budget<14) break;
     }
     return 1;
 }
@@ -409,6 +417,12 @@ public OnPlayerCommandText(playerid,cmdtext[])
         if(arg[0]) return BeginNoel(p,NumberNoel(arg)-1,action);
         return PickNoel(p,action);
     }
+    if(!strcmp(cmd,"anim",true))
+    {
+        animNoel=!animNoel;
+        if(animNoel) return MSG(p,"Animation activee.");
+        return MSG(p,"Animation coupee : couleurs fixes.");
+    }
     if(!strcmp(cmd,"list",true))
     {
         new line[96],Float:x,Float:y,Float:z,found;
@@ -423,7 +437,7 @@ public OnPlayerCommandText(playerid,cmdtext[])
         if(!found) MSG(p,"Aucune decoration dans les 35 metres.");
         return 1;
     }
-    return MSG(p,"/noel [add | edit | del | list | cancel]");
+    return MSG(p,"/noel [add | edit | del | list | anim | cancel]");
 }
 public OnPlayerSelectObject(playerid,type,objectid,modelid,Float:fX,Float:fY,Float:fZ)
 {

@@ -43,6 +43,6 @@ Ouvre `Catalogue-Noel-HD.html` localement dans un navigateur compatible WebGL 2.
 | Zénith | `/noel add 7` | -18508 |
 | Duo | `/noel add 8` | -18509 |
 
-Tu peux aussi utiliser le nom, par exemple `/noel add aurore`. Déplace l’objet et valide avec la disquette. Utilise `/noel edit`, `/noel del`, `/noel list` et `/noel cancel`. Conserve `scriptfiles/noel.db` lors des mises à jour.
+Tu peux aussi utiliser le nom, par exemple `/noel add aurore`. Déplace l’objet et valide avec la disquette. Utilise `/noel edit`, `/noel del`, `/noel list`, `/noel anim` (animation ou couleurs fixes) et `/noel cancel`. Conserve `scriptfiles/noel.db` lors des mises à jour.
 
 Les modèles sont globaux. Aucun emplacement n’est imposé au premier démarrage. Teste un placement et sa persistance après redémarrage avant d’équiper toute la carte.
