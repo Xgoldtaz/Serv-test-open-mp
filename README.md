@@ -44,7 +44,7 @@ Le filterscript `lspd` remplace le commissariat de Los Santos par une version ou
 - **Ascenseur** : touche `Y` devant les portes pour l’appeler, puis `Y` dans la cabine pour choisir l’étage.
 - **Cellules** : la grille s’ouvre seule côté couloir. De l’intérieur, la touche `Y` l’ouvre 4 secondes. Tous les joueurs peuvent le faire.
 - **Modèles** : 27 fichiers `lspd_*.dff` et `lspd.txd`, IDs -20000 à -20026. Dialogue 20500.
-- **Mobilier** : 1 361 objets du jeu, créés pour chaque joueur à son étage et autour de lui (300 au maximum en même temps). Avec les 108 objets permanents (bâtiment, portes, ascenseur), le total reste sous la limite de 1000 objets du serveur. Ils sont listés dans `filterscripts/lspd_meubles.inc`. Les meubles sur mesure restants reçoivent des textures du jeu ; mets `TEXTURES_JEU` à 0 dans `lspd.pwn` pour les désactiver.
+- **Mobilier** : 1 367 objets du jeu, créés pour chaque joueur à son étage et autour de lui (300 au maximum en même temps). Avec les 108 objets permanents (bâtiment, portes, ascenseur), le total reste sous la limite de 1000 objets du serveur. Ils sont listés dans `filterscripts/lspd_meubles.inc`. Les meubles sur mesure restants reçoivent des textures du jeu ; mets `TEXTURES_JEU` à 0 dans `lspd.pwn` pour les désactiver.
 - **Véhicules** : 16 véhicules de police et de fourrière au parking. Mets `VEHICULES` à 0 dans `lspd.pwn` et recompile pour les enlever.
 - **Objets retirés** : 3976, 3975, 4064, 4063, les deux portes fixes 1536 de l’entrée, et le parking 4032, 4232 et 4228.
 - **Intérieurs GTA** : le script appelle `DisableInteriorEnterExits()`, car le cône jaune d’origine se trouve juste devant la porte. Les entrées d’intérieur par défaut sont donc coupées sur toute la carte.
