@@ -23,6 +23,9 @@
 #define FIRST_MODEL (-18502)
 #define FIRST_GLOW (-18700)
 #define FIRST_LIGHT (-18530)
+// Suite des numeros pour les chalets 19 a 24.
+#define FIRST_LIGHT2 (-18800)
+#define DECOR_MODEL2 (-18760)
 #define GROUPS 8
 #define GLOW 8
 // Un joueur ne recoit les lumieres que la nuit, a moins de NEAR_DIST.
@@ -44,9 +47,9 @@ new stepNoel,timerStep,timerNear;
 new tickStep[]="LightTick",tickNear[]="NearTick";
 forward LightTick();
 forward NearTick();
-new const GroupCount[] = {7,7,7,7,8,7,7,7,8,8,8,8,8,8,8,8,8,8};
+new const GroupCount[] = {7,7,7,7,8,7,7,7,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8};
 // Sequences : 40 pas de 125 ms, un bit par groupe de LED allume.
-new const Steps[18][40] = {
+new const Steps[24][40] = {
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
@@ -64,34 +67,48 @@ new const Steps[18][40] = {
     {161,161,163,195,199,206,174,188,184,216,208,208,161,161,163,67,71,78,46,60,184,216,208,208,255,191,191,223,223,223,255,191,191,223,223,95,127,63,63,95},
     {127,127,127,191,191,255,255,127,127,191,191,191,127,127,127,191,191,255,255,127,126,190,189,189,123,123,119,183,175,239,223,95,127,191,191,191,127,127,127,191},
     {127,127,127,191,191,255,255,127,127,191,191,191,127,127,127,191,191,255,255,127,126,190,189,189,123,123,119,183,175,239,223,95,127,191,191,191,127,127,127,191},
-    {142,174,174,173,237,237,75,91,222,158,158,189,189,181,115,115,214,214,214,149,141,173,43,43,238,238,206,221,221,157,27,59,191,183,242,245,215,215,82,21}
+    {142,174,174,173,237,237,75,91,222,158,158,189,189,181,115,115,214,214,214,149,141,173,43,43,238,238,206,221,221,157,27,59,191,183,242,245,215,215,82,21},
+    {190,174,174,238,237,237,77,75,219,155,190,190,190,246,117,117,213,211,211,147,190,174,46,110,237,237,205,203,219,155,62,62,190,246,245,245,213,211,83,19},
+    {190,174,174,174,190,190,126,117,245,245,253,205,205,205,91,91,219,147,147,147,190,174,46,46,190,190,254,245,245,245,125,77,205,205,219,219,219,147,19,19},
+    {190,174,173,237,251,214,86,21,189,171,174,238,253,213,83,22,190,173,173,235,254,214,85,21,187,174,174,237,253,211,86,22,189,173,171,238,254,213,85,19},
+    {190,174,174,174,174,174,110,109,253,253,253,221,221,213,83,83,211,147,147,147,190,174,46,46,174,174,238,237,253,253,125,93,221,213,211,211,211,147,19,19},
+    {190,174,174,237,253,251,91,86,214,149,189,173,171,235,126,126,221,213,211,147,190,174,46,109,253,251,219,214,214,149,61,45,171,235,254,254,221,213,83,19},
+    {190,174,174,238,238,237,77,77,221,155,187,187,187,243,118,118,214,214,213,149,189,173,45,107,235,235,203,206,222,158,62,62,189,245,245,245,211,211,83,19}
 };
 
 enum { FREE_NOEL, PICK_EDIT, PICK_DEL, MOVING, ASK_DEL }
-new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo","astrale","polaire","royale","boreale","filante","voute30","marche","voute10","voute20","chalet"};
+new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo","astrale","polaire","royale","boreale","filante","voute30","marche","voute10","voute20","chalet","vinchaud","bijoux","crepes","bougies","jouets","fromages"};
 // Milieu de chaque modele sur son axe X, pour le centrer devant le joueur.
-new const Float:CenterX[] = {-0.51,-0.94,-0.94,-0.94,-0.59,-0.65,-0.65,0.60,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0};
+new const Float:CenterX[] = {-0.51,-0.94,-0.94,-0.94,-0.59,-0.65,-0.65,0.60,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0};
 // Distance devant le joueur et hauteur a l'apparition. Les modeles 9 a 14, 16 et 17
-// passent au-dessus de la rue. L'arche (17) et le chalet (18) sont poses au sol.
-new const Float:SpawnDist[] = {6.0,6.0,6.0,6.0,6.0,6.0,6.0,6.0,12.0,12.0,12.0,12.0,12.0,22.0,9.0,12.0,17.0,8.5};
-new const Float:SpawnUp[] = {0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4.5,4.5,4.5,4.5,4.5,4.5,-1.0,4.5,4.5,-1.0};
+// passent au-dessus de la rue. L'arche (17) et les chalets (18 a 24) sont poses au sol.
+new const Float:SpawnDist[] = {6.0,6.0,6.0,6.0,6.0,6.0,6.0,6.0,12.0,12.0,12.0,12.0,12.0,22.0,9.0,12.0,17.0,8.5,8.5,8.5,8.5,8.5,8.5,8.5};
+new const Float:SpawnUp[] = {0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4.5,4.5,4.5,4.5,4.5,4.5,-1.0,4.5,4.5,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0};
 // Ordre du menu. Les numeros internes, enregistres dans noel.db, ne changent pas.
-new const MenuOrder[] = {0,1,2,3,4,5,6,7,8,9,10,11,12,15,16,13,14,17};
+new const MenuOrder[] = {0,1,2,3,4,5,6,7,8,9,10,11,12,15,16,13,14,17,18,19,20,21,22,23};
 // Collision renforcee de l'arche : des piliers SA-MP d'origine, invisibles,
 // en plus de la collision contenue dans les modeles.
 #define ARCHE 14
 #define SOLIDS 20
 #define SOLID_MODEL 18762
 new solid[LIMIT_NOEL][SOLIDS],bool:solidOn[LIMIT_NOEL];
-// Chalet : le decor fin est un second modele. La fumee de la cheminee est un objet
-// du jeu (18736, vapeur). Mettre SMOKE_MODEL a 0 pour la retirer ; SMOKE_Z regle
-// sa hauteur, car ces effets sortent un peu au-dessus de leur position.
+// Chalets (17 et suivants) : le decor fin est un second modele. La fumee de cheminee
+// est un objet du jeu (18736, vapeur). Mettre SMOKE_MODEL a 0 pour la retirer ;
+// SMOKE_DOWN la descend ou la monte, car elle sort au-dessus de sa position.
 #define CHALET 17
 #define DECOR_MODEL (-18690)
 #define SMOKE_MODEL 18736
-#define SMOKE_X 1.55
-#define SMOKE_Y 0.95
-#define SMOKE_Z 3.6
+#define SMOKE_DOWN 1.45
+// Sommet de cheminee de chaque chalet (0 en hauteur : pas de cheminee).
+new const Float:SmokePos[][3] = {
+    {1.55,0.95,5.05},
+    {-1.30,0.90,5.36},
+    {0.00,0.00,0.00},
+    {1.40,0.90,4.66},
+    {-1.10,0.95,5.41},
+    {1.50,0.75,4.31},
+    {-1.50,0.80,4.58}
+};
 // x, y, z, rx, ry, rz par rapport a l'arche. Pilier : 1 x 1 x 5 m, centre au milieu.
 new const Float:SolidPos[SOLIDS][6] = {
     {-3.878,0.100,2.200,0.000,-10.500,22.500},
@@ -126,7 +143,7 @@ new txtNoel5[] = "Ajouter\nModifier\nSupprimer\nLister les decorations proches";
 new txtNoel6[] = "Choisir";
 new txtNoel7[] = "Fermer";
 new txtNoel8[] = "Noel | Modeles";
-new txtNoel9[] = "1. Comete\n2. Flocon\n3. Sapin\n4. Couronne\n5. Aurore\n6. Cascade\n7. Zenith\n8. Duo\n9. Astrale\n10. Polaire\n11. Royale\n12. Boreale\n13. Filante\n14. Voute 10m\n15. Voute 20m\n16. Voute 30m\n17. Marche de Noel\n18. Chalet de Noel";
+new txtNoel9[] = "1. Comete\n2. Flocon\n3. Sapin\n4. Couronne\n5. Aurore\n6. Cascade\n7. Zenith\n8. Duo\n9. Astrale\n10. Polaire\n11. Royale\n12. Boreale\n13. Filante\n14. Voute 10m\n15. Voute 20m\n16. Voute 30m\n17. Marche de Noel\n18. Chalet de Noel\n19. Chalet vin chaud\n20. Chalet bijoux artisanaux\n21. Chalet crepes et gaufres\n22. Chalet bougies\n23. Chalet jouets en bois\n24. Chalet fromages et raclette";
 new txtNoel10[] = "Placer";
 new txtNoel11[] = "Retour";
 new txtNoel12[] = "/noel";
@@ -146,6 +163,15 @@ stock SqlRun(sql[])
 }
 // Aucun SetObjectMaterial sur nos modeles : changer une couleur retire l'eclairage
 // integre au modele et le rend noir. Les LED allumees sont des objets a part.
+stock LightModel(k,g)
+{
+    if(k<=CHALET) return FIRST_LIGHT-k*GROUPS-g;
+    return FIRST_LIGHT2-(k-CHALET-1)*GROUPS-g;
+}
+stock DecorModel(k)
+{
+    return (k==CHALET) ? DECOR_MODEL : DECOR_MODEL2-(k-CHALET-1);
+}
 stock SpawnNoel(i,k,Float:x,Float:y,Float:z,Float:a,Float:b,Float:c)
 {
     new o=CreateObject(FIRST_MODEL-k,x,y,z,a,b,c,120.0);
@@ -210,7 +236,7 @@ stock LightsOn(p,i)
     {
         lights[p][s][g]=0;
         if(g!=GLOW && g>=GroupCount[k]) continue;
-        new model=(g==GLOW) ? FIRST_GLOW-k : FIRST_LIGHT-k*GROUPS-g;
+        new model=(g==GLOW) ? FIRST_GLOW-k : LightModel(k,g);
         new bool:on=(g==GLOW || ((shown[p][s]>>g)&1));
         new o=CreatePlayerObject(p,model,x,y,on ? z : z-HIDE_Z,a,b,c,120.0);
         if(o==INVALID_OBJECT_ID || !o)
@@ -245,20 +271,25 @@ stock MatrixNoel(Float:a,Float:b,Float:c,Float:m[9])
 }
 stock SolidNoel(i)
 {
-    if(solidOn[i] || (kind[i]!=ARCHE && kind[i]!=CHALET)) return 0;
+    if(solidOn[i] || (kind[i]!=ARCHE && kind[i]<CHALET)) return 0;
     new Float:x,Float:y,Float:z,Float:a,Float:b,Float:c,Float:m[9],Float:q[9],Float:r[9];
     GetObjectPos(obj[i],x,y,z);
     GetObjectRot(obj[i],a,b,c);
     MatrixNoel(a,b,c,m);
     solidOn[i]=true;
-    if(kind[i]==CHALET)
+    if(kind[i]>=CHALET)
     {
-        new o=CreateObject(DECOR_MODEL,x,y,z,a,b,c,120.0);
+        new o=CreateObject(DecorModel(kind[i]),x,y,z,a,b,c,120.0);
         if(o==INVALID_OBJECT_ID || !o) print("[Noel] Decor du chalet absent. Verifier la limite d'objets.");
         else solid[i][0]=o;
         #if SMOKE_MODEL != 0
-        o=CreateObject(SMOKE_MODEL,x+m[0]*SMOKE_X+m[1]*SMOKE_Y+m[2]*SMOKE_Z,y+m[3]*SMOKE_X+m[4]*SMOKE_Y+m[5]*SMOKE_Z,z+m[6]*SMOKE_X+m[7]*SMOKE_Y+m[8]*SMOKE_Z,a,b,c,120.0);
-        if(o!=INVALID_OBJECT_ID && o) solid[i][1]=o;
+        new n=kind[i]-CHALET;
+        new Float:u=SmokePos[n][0],Float:v=SmokePos[n][1],Float:w=SmokePos[n][2]-SMOKE_DOWN;
+        if(SmokePos[n][2]>0.0)
+        {
+            o=CreateObject(SMOKE_MODEL,x+m[0]*u+m[1]*v+m[2]*w,y+m[3]*u+m[4]*v+m[5]*w,z+m[6]*u+m[7]*v+m[8]*w,a,b,c,120.0);
+            if(o!=INVALID_OBJECT_ID && o) solid[i][1]=o;
+        }
         #endif
         return 1;
     }
@@ -394,18 +425,22 @@ stock LoadNoel(baseid,id,const file[],const txd[]="noel.txd")
 public OnFilterScriptInit()
 {
     new file[32],txd[16];
-    if(!LoadNoel(BASE_MODEL,DECOR_MODEL,"chalet_d.dff","chalet.txd")) return 0;
     for(new k=0;k<sizeof Names;k++)
     {
-        format(txd,sizeof txd,"%s",(k==CHALET) ? ("chalet.txd") : ("noel.txd"));
+        format(txd,sizeof txd,"%s",(k>=CHALET) ? ("chalet.txd") : ("noel.txd"));
         format(file,sizeof file,"%s.dff",Names[k]);
         if(!LoadNoel(BASE_MODEL,FIRST_MODEL-k,file,txd)) return 0;
+        if(k>=CHALET)
+        {
+            format(file,sizeof file,"%s_d.dff",Names[k]);
+            if(!LoadNoel(BASE_MODEL,DecorModel(k),file,txd)) return 0;
+        }
         format(file,sizeof file,"%s_g.dff",Names[k]);
-        if(!LoadNoel(BASE_LIGHT,FIRST_GLOW-k,file,txd)) return 0;
+        if(!LoadNoel(BASE_LIGHT,FIRST_GLOW-k,file)) return 0;
         for(new g=0;g<GroupCount[k];g++)
         {
             format(file,sizeof file,"%s_%d.dff",Names[k],g);
-            if(!LoadNoel(BASE_LIGHT,FIRST_LIGHT-k*GROUPS-g,file,txd)) return 0;
+            if(!LoadNoel(BASE_LIGHT,LightModel(k,g),file)) return 0;
         }
     }
     base=db_open(txtNoel15);
@@ -487,7 +522,7 @@ stock BeginNoel(p,i,action)
 }
 stock AddNoel(p,k)
 {
-    if(k<0 || k>=sizeof Names) return MSG(p,"Modele inconnu. Utilise un numero de 1 a 18 ou /noel add pour voir la liste.");
+    if(k<0 || k>=sizeof Names) return MSG(p,"Modele inconnu. Utilise un numero de 1 a 24 ou /noel add pour voir la liste.");
     new Float:x,Float:y,Float:z,Float:a;
     GetPlayerPos(p,x,y,z);
     GetPlayerFacingAngle(p,a);

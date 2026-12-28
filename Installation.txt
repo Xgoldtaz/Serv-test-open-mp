@@ -6,9 +6,9 @@ Sauvegarde tes fichiers et désactive les anciens scripts de guirlande.
 Cette version réutilise le numéro de Comète V2. Ne charge pas les deux.
 Copie le contenu de models dans le dossier des modèles du serveur.
 Active useartwork 1 dans server.cfg ou artwork.enable dans config.json.
-Laisse le script enregistrer les 174 modèles (structures, lueurs et groupes de LED). Ne double pas les entrées
-dans artconfig.txt. Vérifie que les IDs -18502 à -18519, -18690
--18530 à -18673 et -18700 à -18717 sont disponibles.
+Laisse le script enregistrer les 240 modèles (structures, lueurs et groupes de LED). Ne double pas les entrées
+dans artconfig.txt. Vérifie que les IDs -18502 à -18525, -18690, -18760 à -18765
+-18530 à -18673, -18700 à -18723 et -18800 à -18847 sont disponibles.
 Si nécessaire, change FIRST_MODEL, FIRST_GLOW et FIRST_LIGHT pour réserver huit numéros consécutifs
 décroissants. Vérifie aussi les dialogues 28440 à 28442.
 
@@ -50,6 +50,12 @@ si ton gamemode utilise ses propres grades.
                        collisions pleines, passage libre de 5,80 m
 18 chalet     -18519   Chalet en rondins, posé au sol, comptoir face à toi,
                        entrée à l’arrière (chalet.dff + chalet_d.dff + chalet.txd)
+19 vinchaud   -18520   Chalet vin chaud : marmites, chopes, tonneaux et mange-debout
+20 bijoux     -18521   Chalet bijoux artisanaux : colliers, bagues, bracelets
+21 crepes     -18522   Chalet crêpes et gaufres : store rayé, sucres d’orge
+22 bougies    -18523   Chalet bougies : colombages, étoiles et lanternes lumineuses
+23 jouets     -18524   Chalet jouets en bois : casse-noisettes, train, peluches
+24 fromages   -18525   Chalet fromages : raclette, meules, saucissons, cloches
 
 /noel                   Menu principal
 /noel add               Liste des modèles
@@ -96,9 +102,9 @@ Les DFF contiennent leur collision au format SA-MP (bloc 0x253F2FF, COL3). Elle
 donne aussi le volume qui sert au jeu à décider si l’objet est visible : ne la
 retire pas. L’arche Marché de Noël a en plus 20 piliers SA-MP invisibles
 (objet 18762), retirés pendant l’édition et remis moins d’une seconde après.
-Le chalet a un éclairage de jour et un éclairage de nuit enregistrés dans le modèle.
-Son décor (chalet_d.dff, objet -18690) et la fumée de la cheminée (objet 18736)
-disparaissent pendant l’édition, puis reviennent. La fumée se règle ou se retire
-avec SMOKE_Z et SMOKE_MODEL dans noel.pwn.
+Les chalets ont un éclairage de jour et un de nuit enregistrés dans le modèle.
+Leur décor (nom_d.dff) et la fumée de cheminée (objet 18736) disparaissent
+pendant l’édition, puis reviennent. La fumée se règle ou se retire avec
+SMOKE_DOWN et SMOKE_MODEL dans noel.pwn. Catalogue-Chalets.html les montre en 3D.
 Le catalogue lit les mêmes modèles et séquences. Son rendu est indicatif.
 Vérifie aussi la sauvegarde des placements après redémarrage.
