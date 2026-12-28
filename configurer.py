@@ -21,9 +21,10 @@ if not isinstance(side, list):
     raise SystemExit("Le paramètre pawn.side_scripts doit être une liste.")
 models = root / art.get("models_path", "models")
 names = "comete flocon sapin couronne aurore cascade zenith duo astrale polaire royale boreale filante voute30 marche voute10 voute20 chalet vinchaud bijoux crepes bougies jouets fromages".split()
+sol = "bonhomme perenoel traineau renne grandsapin sapinled cadeaux cadeauled bouleled renneled etoileled cassenoisette sucres boitelettres pingouins train lutin bouleneige reverbere lettresnoel".split()
 files = [models / (name + end) for name in names for end in (".dff", "_g.dff")]
 files += [models / f"{name}_{g}.dff" for name in names for g in range(8 if name in ("aurore", "astrale", "polaire", "royale", "boreale", "filante", "voute30", "marche", "voute10", "voute20", "chalet", "vinchaud", "bijoux", "crepes", "bougies", "jouets", "fromages") else 7)]
-files += [models / "noel.txd", models / "chalet.txd", *(models / f"{name}_d.dff" for name in names[17:]), root / "filterscripts/noel.amx"]
+files += [models / "noel.txd", models / "chalet.txd", models / "decos.txd", *(models / f"{name}{end}.dff" for name in sol for end in ("", "_g", "_0", "_1", "_2", "_3")), *(models / f"{name}_d.dff" for name in names[17:]), root / "filterscripts/noel.amx"]
 if not args.garder_gamemode:
     files.append(root / "gamemodes/balade.amx")
     pawn["main_scripts"] = ["balade 1"]

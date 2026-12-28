@@ -4,7 +4,7 @@
     native AddSimpleModel(virtualworld, baseid, newid, const dffname[], const txdname[]);
 #endif
 
-#define LIMIT_NOEL 128
+#define LIMIT_NOEL 200
 #define D_MENU 28440
 #define D_MODELS 28441
 #define D_CONFIRM 28442
@@ -33,7 +33,7 @@
 #define NEAR_DIST 110.0
 #define FAR_DIST 118.0
 // Decorations eclairees en meme temps pour un joueur.
-#define MAX_LIT 48
+#define MAX_LIT 64
 #define STEP_MS 125
 #define STEP_BUDGET 80
 // Un groupe eteint est range sous la carte, au-dela de la portee de ses halos.
@@ -47,9 +47,9 @@ new stepNoel,timerStep,timerNear;
 new tickStep[]="LightTick",tickNear[]="NearTick";
 forward LightTick();
 forward NearTick();
-new const GroupCount[] = {7,7,7,7,8,7,7,7,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8};
+new const GroupCount[] = {7,7,7,7,8,7,7,7,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,8,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4};
 // Sequences : 40 pas de 125 ms, un bit par groupe de LED allume.
-new const Steps[24][40] = {
+new const Steps[44][40] = {
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
@@ -73,19 +73,39 @@ new const Steps[24][40] = {
     {190,174,173,237,251,214,86,21,189,171,174,238,253,213,83,22,190,173,173,235,254,214,85,21,187,174,174,237,253,211,86,22,189,173,171,238,254,213,85,19},
     {190,174,174,174,174,174,110,109,253,253,253,221,221,213,83,83,211,147,147,147,190,174,46,46,174,174,238,237,253,253,125,93,221,213,211,211,211,147,19,19},
     {190,174,174,237,253,251,91,86,214,149,189,173,171,235,126,126,221,213,211,147,190,174,46,109,253,251,219,214,214,149,61,45,171,235,254,254,221,213,83,19},
-    {190,174,174,238,238,237,77,77,221,155,187,187,187,243,118,118,214,214,213,149,189,173,45,107,235,235,203,206,222,158,62,62,189,245,245,245,211,211,83,19}
+    {190,174,174,238,238,237,77,77,221,155,187,187,187,243,118,118,214,214,213,149,189,173,45,107,235,235,203,206,222,158,62,62,189,245,245,245,211,211,83,19},
+    {14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7,14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7},
+    {14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7,14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7},
+    {3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9},
+    {14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7,14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7},
+    {14,14,13,13,11,11,7,7,14,14,13,13,11,11,7,7,14,14,13,13,11,11,7,7,14,14,13,13,11,11,7,7,14,14,13,13,11,11,7,7},
+    {3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9},
+    {14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7,14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7},
+    {10,10,10,10,5,5,5,5,10,10,10,10,5,5,5,5,10,15,15,15,5,5,5,5,10,10,10,10,5,5,5,5,10,10,10,10,5,15,15,15},
+    {1,1,1,1,1,3,3,3,3,3,7,7,7,7,7,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,5,5,5,5,5,10,10,10,10,10},
+    {14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7,14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7},
+    {1,1,1,1,1,3,3,3,3,3,7,7,7,7,7,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,5,5,5,5,5,10,10,10,10,10},
+    {3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9},
+    {3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9},
+    {3,3,3,3,3,6,6,6,6,6,12,12,12,12,12,9,9,9,9,9,3,3,3,3,3,6,6,6,6,6,12,12,12,12,12,9,9,9,9,9},
+    {14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7,14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7},
+    {3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9,3,3,6,6,12,12,9,9},
+    {14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7,14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7},
+    {14,14,13,13,11,11,7,7,14,14,13,13,11,11,7,7,14,14,13,13,11,11,7,7,14,14,13,13,11,11,7,7,14,14,13,13,11,11,7,7},
+    {14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7,14,14,14,14,14,13,13,13,13,13,11,11,11,11,11,7,7,7,7,7},
+    {1,1,1,1,1,3,3,3,3,3,7,7,7,7,7,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,5,5,5,5,5,10,10,10,10,10}
 };
 
 enum { FREE_NOEL, PICK_EDIT, PICK_DEL, MOVING, ASK_DEL }
-new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo","astrale","polaire","royale","boreale","filante","voute30","marche","voute10","voute20","chalet","vinchaud","bijoux","crepes","bougies","jouets","fromages"};
+new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo","astrale","polaire","royale","boreale","filante","voute30","marche","voute10","voute20","chalet","vinchaud","bijoux","crepes","bougies","jouets","fromages","bonhomme","perenoel","traineau","renne","grandsapin","sapinled","cadeaux","cadeauled","bouleled","renneled","etoileled","cassenoisette","sucres","boitelettres","pingouins","train","lutin","bouleneige","reverbere","lettresnoel"};
 // Milieu de chaque modele sur son axe X, pour le centrer devant le joueur.
-new const Float:CenterX[] = {-0.51,-0.94,-0.94,-0.94,-0.59,-0.65,-0.65,0.60,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0};
+new const Float:CenterX[] = {-0.51,-0.94,-0.94,-0.94,-0.59,-0.65,-0.65,0.60,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0};
 // Distance devant le joueur et hauteur a l'apparition. Les modeles 9 a 14, 16 et 17
-// passent au-dessus de la rue. L'arche (17) et les chalets (18 a 24) sont poses au sol.
-new const Float:SpawnDist[] = {6.0,6.0,6.0,6.0,6.0,6.0,6.0,6.0,12.0,12.0,12.0,12.0,12.0,22.0,9.0,12.0,17.0,8.5,8.5,8.5,8.5,8.5,8.5,8.5};
-new const Float:SpawnUp[] = {0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4.5,4.5,4.5,4.5,4.5,4.5,-1.0,4.5,4.5,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0};
+// passent au-dessus de la rue. L'arche (17) et les suivants (18 a 44) sont poses au sol.
+new const Float:SpawnDist[] = {6.0,6.0,6.0,6.0,6.0,6.0,6.0,6.0,12.0,12.0,12.0,12.0,12.0,22.0,9.0,12.0,17.0,8.5,8.5,8.5,8.5,8.5,8.5,8.5,4.4,4.1,4.6,4.1,5.4,4.9,4.9,4.9,5.7,3.8,4.2,3.9,4.1,4.0,4.8,5.7,4.2,4.8,4.0,5.9};
+new const Float:SpawnUp[] = {0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4.5,4.5,4.5,4.5,4.5,4.5,-1.0,4.5,4.5,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0,-1.0};
 // Ordre du menu. Les numeros internes, enregistres dans noel.db, ne changent pas.
-new const MenuOrder[] = {0,1,2,3,4,5,6,7,8,9,10,11,12,15,16,13,14,17,18,19,20,21,22,23};
+new const MenuOrder[] = {0,1,2,3,4,5,6,7,8,9,10,11,12,15,16,13,14,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43};
 // Collision renforcee de l'arche : des piliers SA-MP d'origine, invisibles,
 // en plus de la collision contenue dans les modeles.
 #define ARCHE 14
@@ -96,6 +116,7 @@ new solid[LIMIT_NOEL][SOLIDS],bool:solidOn[LIMIT_NOEL];
 // est un objet du jeu (18736, vapeur). Mettre SMOKE_MODEL a 0 pour la retirer ;
 // SMOKE_DOWN la descend ou la monte, car elle sort au-dessus de sa position.
 #define CHALET 17
+#define AUSOL 24
 #define DECOR_MODEL (-18690)
 #define SMOKE_MODEL 18736
 #define SMOKE_DOWN 1.45
@@ -143,7 +164,7 @@ new txtNoel5[] = "Ajouter\nModifier\nSupprimer\nLister les decorations proches";
 new txtNoel6[] = "Choisir";
 new txtNoel7[] = "Fermer";
 new txtNoel8[] = "Noel | Modeles";
-new txtNoel9[] = "1. Comete\n2. Flocon\n3. Sapin\n4. Couronne\n5. Aurore\n6. Cascade\n7. Zenith\n8. Duo\n9. Astrale\n10. Polaire\n11. Royale\n12. Boreale\n13. Filante\n14. Voute 10m\n15. Voute 20m\n16. Voute 30m\n17. Marche de Noel\n18. Chalet de Noel\n19. Chalet vin chaud\n20. Chalet bijoux artisanaux\n21. Chalet crepes et gaufres\n22. Chalet bougies\n23. Chalet jouets en bois\n24. Chalet fromages et raclette";
+new txtNoel9[] = "1. Comete\n2. Flocon\n3. Sapin\n4. Couronne\n5. Aurore\n6. Cascade\n7. Zenith\n8. Duo\n9. Astrale\n10. Polaire\n11. Royale\n12. Boreale\n13. Filante\n14. Voute 10m\n15. Voute 20m\n16. Voute 30m\n17. Marche de Noel\n18. Chalet de Noel\n19. Chalet vin chaud\n20. Chalet bijoux artisanaux\n21. Chalet crepes et gaufres\n22. Chalet bougies\n23. Chalet jouets en bois\n24. Chalet fromages et raclette\n25. Bonhomme de neige\n26. Pere Noel\n27. Traineau du Pere Noel\n28. Renne\n29. Grand sapin decore\n30. Sapin lumineux LED\n31. Pile de cadeaux\n32. Cadeau geant lumineux\n33. Boule geante lumineuse\n34. Renne lumineux LED\n35. Etoile geante lumineuse\n36. Casse-noisette geant\n37. Sucres d'orge geants\n38. Boite aux lettres du Pere Noel\n39. Famille de pingouins\n40. Petit train de Noel\n41. Lutin et ses cadeaux\n42. Boule a neige geante\n43. Reverbere de Noel\n44. Lettres lumineuses NOEL";
 new txtNoel10[] = "Placer";
 new txtNoel11[] = "Retour";
 new txtNoel12[] = "/noel";
@@ -163,8 +184,21 @@ stock SqlRun(sql[])
 }
 // Aucun SetObjectMaterial sur nos modeles : changer une couleur retire l'eclairage
 // integre au modele et le rend noir. Les LED allumees sont des objets a part.
+// Decorations au sol (24 et suivantes) : numeros a part, textures decos.txd.
+#define FIRST_SOL (-18900)
+#define FIRST_SOL_GLOW (-18930)
+#define FIRST_SOL_LIGHT (-19000)
+stock BodyModel(k)
+{
+    return (k>=AUSOL) ? FIRST_SOL-(k-AUSOL) : FIRST_MODEL-k;
+}
+stock GlowModel(k)
+{
+    return (k>=AUSOL) ? FIRST_SOL_GLOW-(k-AUSOL) : FIRST_GLOW-k;
+}
 stock LightModel(k,g)
 {
+    if(k>=AUSOL) return FIRST_SOL_LIGHT-(k-AUSOL)*GROUPS-g;
     if(k<=CHALET) return FIRST_LIGHT-k*GROUPS-g;
     return FIRST_LIGHT2-(k-CHALET-1)*GROUPS-g;
 }
@@ -174,7 +208,7 @@ stock DecorModel(k)
 }
 stock SpawnNoel(i,k,Float:x,Float:y,Float:z,Float:a,Float:b,Float:c)
 {
-    new o=CreateObject(FIRST_MODEL-k,x,y,z,a,b,c,120.0);
+    new o=CreateObject(BodyModel(k),x,y,z,a,b,c,120.0);
     if (o==INVALID_OBJECT_ID || !o) return 0;
     obj[i]=o;
     kind[i]=k;
@@ -236,7 +270,7 @@ stock LightsOn(p,i)
     {
         lights[p][s][g]=0;
         if(g!=GLOW && g>=GroupCount[k]) continue;
-        new model=(g==GLOW) ? FIRST_GLOW-k : LightModel(k,g);
+        new model=(g==GLOW) ? GlowModel(k) : LightModel(k,g);
         new bool:on=(g==GLOW || ((shown[p][s]>>g)&1));
         new o=CreatePlayerObject(p,model,x,y,on ? z : z-HIDE_Z,a,b,c,120.0);
         if(o==INVALID_OBJECT_ID || !o)
@@ -271,7 +305,7 @@ stock MatrixNoel(Float:a,Float:b,Float:c,Float:m[9])
 }
 stock SolidNoel(i)
 {
-    if(solidOn[i] || (kind[i]!=ARCHE && kind[i]<CHALET)) return 0;
+    if(solidOn[i] || (kind[i]!=ARCHE && (kind[i]<CHALET || kind[i]>=AUSOL))) return 0;
     new Float:x,Float:y,Float:z,Float:a,Float:b,Float:c,Float:m[9],Float:q[9],Float:r[9];
     GetObjectPos(obj[i],x,y,z);
     GetObjectRot(obj[i],a,b,c);
@@ -427,16 +461,16 @@ public OnFilterScriptInit()
     new file[32],txd[16];
     for(new k=0;k<sizeof Names;k++)
     {
-        format(txd,sizeof txd,"%s",(k>=CHALET) ? ("chalet.txd") : ("noel.txd"));
+        format(txd,sizeof txd,"%s",(k>=AUSOL) ? ("decos.txd") : (k>=CHALET) ? ("chalet.txd") : ("noel.txd"));
         format(file,sizeof file,"%s.dff",Names[k]);
-        if(!LoadNoel(BASE_MODEL,FIRST_MODEL-k,file,txd)) return 0;
-        if(k>=CHALET)
+        if(!LoadNoel(BASE_MODEL,BodyModel(k),file,txd)) return 0;
+        if(k>=CHALET && k<AUSOL)
         {
             format(file,sizeof file,"%s_d.dff",Names[k]);
             if(!LoadNoel(BASE_MODEL,DecorModel(k),file,txd)) return 0;
         }
         format(file,sizeof file,"%s_g.dff",Names[k]);
-        if(!LoadNoel(BASE_LIGHT,FIRST_GLOW-k,file)) return 0;
+        if(!LoadNoel(BASE_LIGHT,GlowModel(k),file)) return 0;
         for(new g=0;g<GroupCount[k];g++)
         {
             format(file,sizeof file,"%s_%d.dff",Names[k],g);
@@ -522,7 +556,7 @@ stock BeginNoel(p,i,action)
 }
 stock AddNoel(p,k)
 {
-    if(k<0 || k>=sizeof Names) return MSG(p,"Modele inconnu. Utilise un numero de 1 a 24 ou /noel add pour voir la liste.");
+    if(k<0 || k>=sizeof Names) return MSG(p,"Modele inconnu. Utilise un numero de 1 a 44 ou /noel add pour voir la liste.");
     new Float:x,Float:y,Float:z,Float:a;
     GetPlayerPos(p,x,y,z);
     GetPlayerFacingAngle(p,a);
@@ -572,7 +606,7 @@ public OnPlayerCommandText(playerid,cmdtext[])
     if(!strcmp(cmd,"add",true))
     {
         if(!arg[0]) return ShowPlayerDialog(p,D_MODELS,DIALOG_STYLE_LIST,txtNoel8,txtNoel9,txtNoel10,txtNoel11);
-        for(new k=0;k<sizeof Names;k++) if(!strcmp(arg,Names[k],true) || NumberNoel(arg)==PlaceNoel(k) || (arg[0]=='-' && NumberNoel(arg[1])==k-FIRST_MODEL)) return AddNoel(p,k);
+        for(new k=0;k<sizeof Names;k++) if(!strcmp(arg,Names[k],true) || NumberNoel(arg)==PlaceNoel(k) || (arg[0]=='-' && NumberNoel(arg[1])==-BodyModel(k))) return AddNoel(p,k);
         return MSG(p,"Utilise /noel add pour afficher les modeles.");
     }
     if(!strcmp(cmd,"edit",true) || !strcmp(cmd,"del",true))

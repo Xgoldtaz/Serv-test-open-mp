@@ -6,9 +6,10 @@ Sauvegarde tes fichiers et désactive les anciens scripts de guirlande.
 Cette version réutilise le numéro de Comète V2. Ne charge pas les deux.
 Copie le contenu de models dans le dossier des modèles du serveur.
 Active useartwork 1 dans server.cfg ou artwork.enable dans config.json.
-Laisse le script enregistrer les 240 modèles (structures, lueurs et groupes de LED). Ne double pas les entrées
-dans artconfig.txt. Vérifie que les IDs -18502 à -18525, -18690, -18760 à -18765
--18530 à -18673, -18700 à -18723 et -18800 à -18847 sont disponibles.
+Laisse le script enregistrer les 360 modèles (structures, lueurs et groupes de LED). Ne double pas les entrées
+dans artconfig.txt. Vérifie que les IDs -18502 à -18525, -18690, -18760 à -18765, -18900 à -18919
+-18530 à -18673, -18700 à -18723, -18800 à -18847,
+-18930 à -18949 et -19000 à -19155 sont disponibles.
 Si nécessaire, change FIRST_MODEL, FIRST_GLOW et FIRST_LIGHT pour réserver huit numéros consécutifs
 décroissants. Vérifie aussi les dialogues 28440 à 28442.
 
@@ -56,6 +57,26 @@ si ton gamemode utilise ses propres grades.
 22 bougies    -18523   Chalet bougies : colombages, étoiles et lanternes lumineuses
 23 jouets     -18524   Chalet jouets en bois : casse-noisettes, train, peluches
 24 fromages   -18525   Chalet fromages : raclette, meules, saucissons, cloches
+25 bonhomme      -18900   Bonhomme de neige, au sol
+26 perenoel      -18901   Père Noël, au sol
+27 traineau      -18902   Traîneau du Père Noël, au sol
+28 renne         -18903   Renne, au sol
+29 grandsapin    -18904   Grand sapin décoré, au sol
+30 sapinled      -18905   Sapin lumineux LED, au sol
+31 cadeaux       -18906   Pile de cadeaux, au sol
+32 cadeauled     -18907   Cadeau géant lumineux, au sol
+33 bouleled      -18908   Boule géante lumineuse, au sol
+34 renneled      -18909   Renne lumineux LED, au sol
+35 etoileled     -18910   Étoile géante lumineuse, au sol
+36 cassenoisette -18911   Casse-noisette géant, au sol
+37 sucres        -18912   Sucres d’orge géants, au sol
+38 boitelettres  -18913   Boîte aux lettres du Père Noël, au sol
+39 pingouins     -18914   Famille de pingouins, au sol
+40 train         -18915   Petit train de Noël, au sol
+41 lutin         -18916   Lutin et ses cadeaux, au sol
+42 bouleneige    -18917   Boule à neige géante, au sol
+43 reverbere     -18918   Réverbère de Noël, au sol
+44 lettresnoel   -18919   Lettres lumineuses NOËL, au sol
 
 /noel                   Menu principal
 /noel add               Liste des modèles
@@ -80,11 +101,11 @@ Une petite collision centrale facilite la sélection. Place le motif en hauteur.
 
 3. Migration depuis la V7
 Serveur arrêté, sauvegarde scriptfiles/noel.db et conserve-le en place.
-Remplace ensemble tous les DFF, noel.txd, chalet.txd et les deux fichiers noel.amx et
+Remplace ensemble tous les DFF, noel.txd, chalet.txd, decos.txd et les deux fichiers noel.amx et
 noel.pwn. Garde tes IDs et tes éventuelles adaptations dans la source, puis
 recompile si tu les as modifiées. Relance le serveur et reconnecte les clients.
 Les placements sont globaux et partagés entre les mondes. La limite du pack
-est de 128 placements, sous réserve de places disponibles dans le pool global.
+est de 200 placements, sous réserve de places disponibles dans le pool global.
 
 4. Qualité et performances
 Chaque décoration est faite de plusieurs objets superposés : la structure
@@ -95,7 +116,7 @@ Les groupes contiennent aussi les halos et les reflets colorés au sol. Ces
 reflets n’apparaissent que la nuit, sur une décoration posée droite.
 Les lumières ne sont visibles que de 20 h à 6 h, selon l’heure de chaque joueur
 (NIGHT_ON et NIGHT_OFF dans noel.pwn). Le jour, seule la structure éteinte reste.
-Les lumières existent seulement si un joueur est à moins de 110 m, pour 48
+Les lumières existent seulement si un joueur est à moins de 110 m, pour 64
 décorations au plus (NEAR_DIST et MAX_LIT dans noel.pwn).
 N’utilise pas SetObjectMaterial sur nos modèles : cela les rend noirs.
 Les DFF contiennent leur collision au format SA-MP (bloc 0x253F2FF, COL3). Elle

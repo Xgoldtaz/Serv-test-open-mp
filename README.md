@@ -30,7 +30,7 @@ Pour migrer, serveur arrêté, remplace les deux AMX et relance `python configur
 
 ## Catalogue
 
-Ouvre `Catalogue-Chalets.html` (les 7 chalets) ou `Catalogue-Noel-HD.html` (les décorations) localement dans un navigateur compatible WebGL 2.
+Ouvre `Catalogue-Decorations-Sol.html` (les 20 décorations au sol), `Catalogue-Chalets.html` (les 7 chalets) ou `Catalogue-Noel-HD.html` (les décorations) localement dans un navigateur compatible WebGL 2.
 
 | Modèle | Commande | ID |
 | --- | --- | --- |
@@ -58,8 +58,28 @@ Ouvre `Catalogue-Chalets.html` (les 7 chalets) ou `Catalogue-Noel-HD.html` (les 
 | Chalet bougies | `/noel add 22` | -18523 et -18763 |
 | Chalet jouets en bois | `/noel add 23` | -18524 et -18764 |
 | Chalet fromages et raclette | `/noel add 24` | -18525 et -18765 |
+| Bonhomme de neige (au sol) | `/noel add 25` | -18900 |
+| Père Noël (au sol) | `/noel add 26` | -18901 |
+| Traîneau du Père Noël (au sol) | `/noel add 27` | -18902 |
+| Renne (au sol) | `/noel add 28` | -18903 |
+| Grand sapin décoré (au sol) | `/noel add 29` | -18904 |
+| Sapin lumineux LED (au sol) | `/noel add 30` | -18905 |
+| Pile de cadeaux (au sol) | `/noel add 31` | -18906 |
+| Cadeau géant lumineux (au sol) | `/noel add 32` | -18907 |
+| Boule géante lumineuse (au sol) | `/noel add 33` | -18908 |
+| Renne lumineux LED (au sol) | `/noel add 34` | -18909 |
+| Étoile géante lumineuse (au sol) | `/noel add 35` | -18910 |
+| Casse-noisette géant (au sol) | `/noel add 36` | -18911 |
+| Sucres d’orge géants (au sol) | `/noel add 37` | -18912 |
+| Boîte aux lettres du Père Noël (au sol) | `/noel add 38` | -18913 |
+| Famille de pingouins (au sol) | `/noel add 39` | -18914 |
+| Petit train de Noël (au sol) | `/noel add 40` | -18915 |
+| Lutin et ses cadeaux (au sol) | `/noel add 41` | -18916 |
+| Boule à neige géante (au sol) | `/noel add 42` | -18917 |
+| Réverbère de Noël (au sol) | `/noel add 43` | -18918 |
+| Lettres lumineuses NOËL (au sol) | `/noel add 44` | -18919 |
 
-Les IDs -18530 à -18673, -18700 à -18723 et -18800 à -18847 sont réservés aux lueurs et aux groupes de LED. `/noel etat` indique si l’animation tourne. Les lumières ne sont visibles que de 20 h à 6 h, selon l’heure de chaque joueur (`/nuit` et `/jour`).
+Les IDs -18530 à -18673, -18700 à -18723, -18800 à -18847, -18930 à -18949 et -19000 à -19155 sont réservés aux lueurs et aux groupes de LED. `/noel etat` indique si l’animation tourne. Les lumières ne sont visibles que de 20 h à 6 h, selon l’heure de chaque joueur (`/nuit` et `/jour`).
 
 Tu peux aussi utiliser le nom, par exemple `/noel add aurore`. Déplace l’objet et valide avec la disquette. Utilise `/noel edit`, `/noel del`, `/noel list`, `/noel anim` (animation ou LED fixes) et `/noel cancel`. Conserve `scriptfiles/noel.db` lors des mises à jour.
 
