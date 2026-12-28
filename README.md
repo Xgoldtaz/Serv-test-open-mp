@@ -31,10 +31,11 @@ Pour migrer, serveur arrêté, remplace les deux AMX et relance `python configur
 
 ## Commissariat LSPD
 
-Le filterscript `lspd` remplace le commissariat de Los Santos par une version ouverte et meublée sur trois niveaux. Il est chargé par Balade au démarrage (`loadfs lspd`).
+Le filterscript `lspd` remplace le commissariat de Los Santos par une version ouverte et meublée sur trois niveaux, plus un sous-sol. Il est chargé par Balade au démarrage (`loadfs lspd`).
 
 | Niveau | Pièces |
 | --- | --- |
+| Sous-sol | Hall de l’ascenseur, matériel, local technique, accès direct au parking souterrain |
 | Rez-de-chaussée | Accueil, dépôt de plaintes, 2 salles d’interrogatoire, identification, 11 cellules et poste de garde, fouille, secrétariat, salle de pause, armurerie, vestiaires et douches, briefing, sanitaires |
 | Étage 1 | Plateau d’enquêteurs, brigade criminelle, brigade routière, salle de réunion, laboratoire, scellés, serveurs, centre d’appels, salle des caméras, sport, formation, sanitaires |
 | Étage 2 | Salon et accueil de la direction, commandant, commandant adjoint, secrétariat de direction, conférence, archives, 2 bureaux de lieutenants, service juridique, affaires internes, cafétéria, salle de presse, sanitaires |
@@ -42,11 +43,12 @@ Le filterscript `lspd` remplace le commissariat de Los Santos par une version ou
 - **Entrée** : la porte vitrée coulisse seule à l’approche.
 - **Ascenseur** : touche `Y` devant les portes pour l’appeler, puis `Y` dans la cabine pour choisir l’étage.
 - **Cellules** : touche `Y` devant une grille pour l’ouvrir ou la fermer. Tous les joueurs peuvent le faire.
-- **Modèles** : 18 fichiers `lspd_*.dff` et `lspd.txd`, IDs -20000 à -20017. Dialogue 20500.
-- **Objets retirés** : 3976, 3975, 4064, 4063, plus les deux portes fixes 1536 de l’entrée.
+- **Modèles** : 22 fichiers `lspd_*.dff` et `lspd.txd`, IDs -20000 à -20021. Dialogue 20500.
+- **Mobilier** : 822 objets d’origine de GTA (bureaux, chaises, armoires, plantes, distributeurs, armes…), listés dans `filterscripts/lspd_meubles.inc`. Les meubles sur mesure restants reçoivent des textures du jeu ; mets `TEXTURES_JEU` à 0 dans `lspd.pwn` pour les désactiver.
+- **Objets retirés** : 3976, 3975, 4064, 4063, les deux portes fixes 1536 de l’entrée, et le parking 4032, 4232 et 4228.
 - **Intérieurs GTA** : le script appelle `DisableInteriorEnterExits()`, car le cône jaune d’origine se trouve juste devant la porte. Les entrées d’intérieur par défaut sont donc coupées sur toute la carte.
 - Ne charge pas `lspd_open` en même temps : il utilise aussi l’ID -20000. `configurer.py` le retire de la configuration.
-- Le garage souterrain d’origine et sa rampe ne sont pas modifiés.
+- **Cour et parking souterrain** : reconstruits aux coordonnées exactes des collisions d’origine (3975, 4032, 4232), avec une porte vers l’ascenseur ajoutée au fond du parking.
 
 ## Catalogue
 
