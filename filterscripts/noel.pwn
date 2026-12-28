@@ -15,7 +15,9 @@
 #define BASE_MODEL 19059
 #define BASE_LIGHT 19605
 // Heures de jeu entre lesquelles les lumieres sont visibles (la plage passe minuit).
-// Le client suit l'heure de chaque joueur : /jour et /nuit comptent donc aussi.
+// Le script suit l'heure de chaque joueur : /jour et /nuit comptent donc aussi.
+// Ne pas utiliser AddSimpleModelTimed : le jeu dessine alors les lumieres avant la
+// structure, qui les recouvre.
 #define NIGHT_ON 20
 #define NIGHT_OFF 6
 #define FIRST_MODEL (-18502)
@@ -23,17 +25,22 @@
 #define FIRST_LIGHT (-18530)
 #define GROUPS 8
 #define GLOW 8
-// Une decoration n'a ses lumieres que si un joueur est a moins de NEAR_DIST.
+// Un joueur ne recoit les lumieres que la nuit, a moins de NEAR_DIST.
+// Elles sont retirees au-dela de FAR_DIST.
 #define NEAR_DIST 110.0
+#define FAR_DIST 118.0
+// Decorations eclairees en meme temps pour un joueur.
 #define MAX_LIT 48
 #define STEP_MS 125
 #define STEP_BUDGET 80
 // Un groupe eteint est range sous la carte, au-dela de la portee de ses halos.
 #define HIDE_Z 75.0
 new bool:animNoel=true;
-new lights[LIMIT_NOEL][GROUPS+1],shown[LIMIT_NOEL],bool:litNoel[LIMIT_NOEL];
+// Lumieres propres a chaque joueur. litDeco : numero de decoration + 1, 0 si libre.
+new lights[MAX_PLAYERS][MAX_LIT][GROUPS+1],shown[MAX_PLAYERS][MAX_LIT],litDeco[MAX_PLAYERS][MAX_LIT];
+new litCount[MAX_PLAYERS],scanNoel[MAX_PLAYERS];
 new moveCount;
-new stepNoel,scanNoel,litCount,timerStep,timerNear;
+new stepNoel,timerStep,timerNear;
 new tickStep[]="LightTick",tickNear[]="NearTick";
 forward LightTick();
 forward NearTick();
@@ -143,41 +150,65 @@ stock MaskNoel(i)
     if(!animNoel) return 0xFF;
     return Steps[kind[i]][(stepNoel+i*7)%40];
 }
-stock LightsOff(i)
+stock bool:NightNoel(p)
 {
-    if(!litNoel[i]) return 0;
+    new hour,minute;
+    GetPlayerTime(p,hour,minute);
+    return (hour>=NIGHT_ON || hour<NIGHT_OFF);
+}
+// Eteint l'emplacement s du joueur p.
+stock SlotOff(p,s)
+{
+    if(!litDeco[p][s]) return 0;
     for(new g=0;g<=GROUPS;g++)
     {
-        if(lights[i][g]) DestroyObject(lights[i][g]);
-        lights[i][g]=0;
+        if(lights[p][s][g]) DestroyPlayerObject(p,lights[p][s][g]);
+        lights[p][s][g]=0;
     }
-    litNoel[i]=false;
-    shown[i]=0;
-    litCount--;
+    litDeco[p][s]=0;
+    shown[p][s]=0;
+    litCount[p]--;
     return 1;
 }
-stock LightsOn(i)
+stock PlayerOff(p)
 {
-    if(litNoel[i] || litCount>=MAX_LIT) return 0;
+    for(new s=0;s<MAX_LIT && litCount[p]>0;s++) SlotOff(p,s);
+    return 1;
+}
+// Eteint une decoration chez tous les joueurs.
+stock LightsOff(i)
+{
+    for(new p=0;p<MAX_PLAYERS;p++)
+    {
+        if(!litCount[p]) continue;
+        for(new s=0;s<MAX_LIT;s++) if(litDeco[p][s]==i+1) SlotOff(p,s);
+    }
+    return 1;
+}
+stock LightsOn(p,i)
+{
+    new s=0;
+    while(s<MAX_LIT && litDeco[p][s]) s++;
+    if(s>=MAX_LIT) return 0;
     new Float:x,Float:y,Float:z,Float:a,Float:b,Float:c,k=kind[i];
     GetObjectPos(obj[i],x,y,z);
     GetObjectRot(obj[i],a,b,c);
-    litNoel[i]=true;
-    litCount++;
-    shown[i]=MaskNoel(i);
+    litDeco[p][s]=i+1;
+    litCount[p]++;
+    shown[p][s]=MaskNoel(i);
     for(new g=0;g<=GROUPS;g++)
     {
-        lights[i][g]=0;
+        lights[p][s][g]=0;
         if(g!=GLOW && g>=GroupCount[k]) continue;
         new model=(g==GLOW) ? FIRST_GLOW-k : FIRST_LIGHT-k*GROUPS-g;
-        new bool:on=(g==GLOW || ((shown[i]>>g)&1));
-        new o=CreateObject(model,x,y,on ? z : z-HIDE_Z,a,b,c,120.0);
+        new bool:on=(g==GLOW || ((shown[p][s]>>g)&1));
+        new o=CreatePlayerObject(p,model,x,y,on ? z : z-HIDE_Z,a,b,c,120.0);
         if(o==INVALID_OBJECT_ID || !o)
         {
-            LightsOff(i);
+            SlotOff(p,s);
             return 0;
         }
-        lights[i][g]=o;
+        lights[p][s][g]=o;
     }
     return 1;
 }
@@ -233,40 +264,61 @@ stock SolidNoel(i)
 public LightTick()
 {
     stepNoel=(stepNoel+1)%40;
+    for(new p=0;p<MAX_PLAYERS;p++) if(litCount[p]) PlayerStep(p);
+    return 1;
+}
+stock PlayerStep(p)
+{
     new budget=STEP_BUDGET;
-    for(new n=0;n<LIMIT_NOEL && budget>0;n++)
+    for(new n=0;n<MAX_LIT && budget>0;n++)
     {
-        new i=scanNoel;
-        scanNoel=(scanNoel+1)%LIMIT_NOEL;
-        if(!litNoel[i]) continue;
-        new mask=MaskNoel(i),diff=mask^shown[i],up=diff&mask,down=diff&shown[i];
+        new s=scanNoel[p];
+        scanNoel[p]=(s+1)%MAX_LIT;
+        if(!litDeco[p][s]) continue;
+        new i=litDeco[p][s]-1,mask=MaskNoel(i),diff=mask^shown[p][s],up=diff&mask,down=diff&shown[p][s];
         if(!diff) continue;
         new Float:x,Float:y,Float:z;
         GetObjectPos(obj[i],x,y,z);
         // Allumer avant d'eteindre, pour ne jamais laisser de trou noir.
-        for(new g=0;g<GROUPS;g++) if(((up>>g)&1) && lights[i][g]) { SetObjectPos(lights[i][g],x,y,z); budget--; }
-        for(new g=0;g<GROUPS;g++) if(((down>>g)&1) && lights[i][g]) { SetObjectPos(lights[i][g],x,y,z-HIDE_Z); budget--; }
-        shown[i]=mask;
+        for(new g=0;g<GROUPS;g++) if(((up>>g)&1) && lights[p][s][g]) { SetPlayerObjectPos(p,lights[p][s][g],x,y,z); budget--; }
+        for(new g=0;g<GROUPS;g++) if(((down>>g)&1) && lights[p][s][g]) { SetPlayerObjectPos(p,lights[p][s][g],x,y,z-HIDE_Z); budget--; }
+        shown[p][s]=mask;
         moveCount++;
     }
     return 1;
 }
+stock bool:MovedNoel(i) return (owner[i] && mode[owner[i]-1]==MOVING);
 public NearTick()
 {
     for(new i=0;i<LIMIT_NOEL;i++)
     {
         if(!obj[i]) continue;
-        new bool:near=false;
-        if(!owner[i] || mode[owner[i]-1]!=MOVING)
-        {
-            new Float:x,Float:y,Float:z;
-            GetObjectPos(obj[i],x,y,z);
-            for(new p=0;p<MAX_PLAYERS;p++) if(IsPlayerConnected(p) && IsPlayerInRangeOfPoint(p,NEAR_DIST,x,y,z)) { near=true; break; }
-        }
-        if(owner[i] && mode[owner[i]-1]==MOVING) SolidOff(i);
+        if(MovedNoel(i)) SolidOff(i);
         else SolidNoel(i);
-        if(near) LightsOn(i);
-        else LightsOff(i);
+    }
+    for(new p=0;p<MAX_PLAYERS;p++)
+    {
+        if(!IsPlayerConnected(p)) continue;
+        if(GetPlayerState(p)==PLAYER_STATE_NONE || !NightNoel(p))
+        {
+            PlayerOff(p);
+            continue;
+        }
+        new Float:x,Float:y,Float:z,bool:has[LIMIT_NOEL];
+        for(new s=0;s<MAX_LIT;s++)
+        {
+            if(!litDeco[p][s]) continue;
+            new i=litDeco[p][s]-1;
+            GetObjectPos(obj[i],x,y,z);
+            if(MovedNoel(i) || !IsPlayerInRangeOfPoint(p,FAR_DIST,x,y,z)) SlotOff(p,s);
+            else has[i]=true;
+        }
+        for(new i=0;i<LIMIT_NOEL && litCount[p]<MAX_LIT;i++)
+        {
+            if(!obj[i] || has[i] || MovedNoel(i)) continue;
+            GetObjectPos(obj[i],x,y,z);
+            if(IsPlayerInRangeOfPoint(p,NEAR_DIST,x,y,z) && !LightsOn(p,i)) break;
+        }
     }
     return 1;
 }
@@ -314,11 +366,7 @@ public BaladeNoelStatus()
 
 stock LoadNoel(baseid,id,const file[])
 {
-    if(baseid==BASE_LIGHT)
-    {
-        if(AddSimpleModelTimed(-1,baseid,id,file,"noel.txd",NIGHT_ON,NIGHT_OFF)) return 1;
-    }
-    else if(AddSimpleModel(-1,baseid,id,file,"noel.txd")) return 1;
+    if(AddSimpleModel(-1,baseid,id,file,"noel.txd")) return 1;
     printf("[Noel] Echec modele %s. Verifier artwork, ID et fichiers.",file);
     return 0;
 }
@@ -368,6 +416,7 @@ public OnFilterScriptExit()
     if(timerStep) KillTimer(timerStep);
     if(timerNear) KillTimer(timerNear);
     for(new p=0;p<MAX_PLAYERS;p++) if(mode[p]) ResetNoel(p,1);
+    for(new p=0;p<MAX_PLAYERS;p++) if(litCount[p]) PlayerOff(p);
     for(new i=0;i<LIMIT_NOEL;i++) RemoveNoel(i);
     if(base) db_close(base);
     return 1;
@@ -381,6 +430,7 @@ public OnPlayerConnect(playerid)
 public OnPlayerDisconnect(playerid,reason)
 {
     ResetNoel(playerid,0);
+    PlayerOff(playerid);
     return 1;
 }
 public OnPlayerDeath(playerid,killerid,reason)
@@ -478,9 +528,9 @@ public OnPlayerCommandText(playerid,cmdtext[])
     {
         new line[144],hour,minute;
         GetPlayerTime(p,hour,minute);
-        format(line,sizeof line,"Ton heure : %02d:%02d, lumieres %s (%dh a %dh)",hour,minute,(hour>=NIGHT_ON || hour<NIGHT_OFF) ? ("visibles") : ("eteintes"),NIGHT_ON,NIGHT_OFF);
+        format(line,sizeof line,"Ton heure : %02d:%02d, lumieres %s (%dh a %dh)",hour,minute,NightNoel(p) ? ("visibles") : ("eteintes"),NIGHT_ON,NIGHT_OFF);
         MSG(p,line);
-        format(line,sizeof line,"Animation %s | decorations proches : %d | pas %d/40 | changements envoyes : %d",animNoel ? ("active") : ("coupee"),litCount,stepNoel,moveCount);
+        format(line,sizeof line,"Animation %s | decorations allumees : %d | pas %d/40 | changements envoyes : %d",animNoel ? ("active") : ("coupee"),litCount[p],stepNoel,moveCount);
         return MSG(p,line);
     }
     if(!strcmp(cmd,"list",true))
@@ -505,12 +555,18 @@ public OnPlayerSelectObject(playerid,type,objectid,modelid,Float:fX,Float:fY,Flo
     if(action!=PICK_EDIT && action!=PICK_DEL) return 0;
     ResetNoel(p,1);
     if(!Allowed(p)) return 1;
+    if(type==SELECT_OBJECT_PLAYER_OBJECT)
+    {
+        for(new s=0;s<MAX_LIT;s++) if(litDeco[p][s])
+        {
+            for(new g=0;g<=GROUPS;g++) if(lights[p][s][g] && lights[p][s][g]==objectid) return BeginNoel(p,litDeco[p][s]-1,action);
+        }
+    }
     if(type==SELECT_OBJECT_GLOBAL_OBJECT)
     {
         for(new i=0;i<LIMIT_NOEL;i++) if(obj[i])
         {
             if(obj[i]==objectid) return BeginNoel(p,i,action);
-            for(new g=0;g<=GROUPS;g++) if(lights[i][g] && lights[i][g]==objectid) return BeginNoel(p,i,action);
             for(new g=0;g<SOLIDS;g++) if(solid[i][g] && solid[i][g]==objectid) return BeginNoel(p,i,action);
         }
     }
