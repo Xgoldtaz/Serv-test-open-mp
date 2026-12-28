@@ -42,7 +42,7 @@ Ouvre `Catalogue-Noel-HD.html` localement dans un navigateur compatible WebGL 2.
 | Cascade | `/noel add 6` | -18507 |
 | Zénith | `/noel add 7` | -18508 |
 | Duo | `/noel add 8` | -18509 |
-| Astrale (traverse de rue, 12 m) | `/noel add 9` | -18510 |
+| Astrale (motif de 12 m, traverse de 24 m) | `/noel add 9` | -18510 |
 
 Les IDs -18512 à -18520 et -18530 à -18601 sont réservés aux lueurs et aux groupes de LED. `/noel etat` indique si l’animation tourne.
 

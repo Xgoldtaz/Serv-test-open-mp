@@ -38,7 +38,7 @@ si ton gamemode utilise ses propres grades.
 
 8  duo        -18509   Deux étoiles dorées et volutes blanc glacé
 
-9  astrale    -18510   Traverse de rue de 12 m : fleur, rayons bleus, quatre étoiles
+9  astrale    -18510   Traverse de 24 m, motif de 12 m : fleur, rayons bleus, quatre étoiles
 
 /noel                   Menu principal
 /noel add               Liste des modèles
