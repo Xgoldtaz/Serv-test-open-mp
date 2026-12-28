@@ -1,0 +1,10 @@
+scriptfiles/*
+!scriptfiles/.gitkeep
+*.db
+*.db-*
+*.log
+server.cfg
+config.json
+.env*
+logs/
+crashinfo*
