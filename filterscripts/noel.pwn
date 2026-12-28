@@ -33,9 +33,9 @@ new stepNoel,scanNoel,litCount,timerStep,timerNear;
 new tickStep[]="LightTick",tickNear[]="NearTick";
 forward LightTick();
 forward NearTick();
-new const GroupCount[] = {7,7,7,7,8,7,7,7,8,8,8,8,8,8};
+new const GroupCount[] = {7,7,7,7,8,7,7,7,8,8,8,8,8,8,8,8,8};
 // Sequences : 40 pas de 125 ms, un bit par groupe de LED allume.
-new const Steps[14][40] = {
+new const Steps[17][40] = {
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
     {1,1,3,7,14,14,28,56,112,112,96,64,0,1,1,3,7,14,14,28,56,112,112,96,64,0,1,3,7,15,31,63,127,127,127,127,127,120,96,0},
@@ -49,16 +49,20 @@ new const Steps[14][40] = {
     {33,33,163,163,39,71,78,78,92,92,184,184,48,48,32,64,65,65,195,195,39,39,46,46,60,92,216,216,80,80,32,32,127,127,255,255,127,127,127,127},
     {65,65,65,67,67,135,135,142,142,156,92,92,120,120,112,176,160,160,128,128,65,65,65,67,67,135,135,142,142,156,92,92,120,120,112,176,160,160,128,128},
     {64,64,64,193,193,195,67,71,71,15,14,14,28,156,184,184,48,48,48,32,64,64,64,193,193,195,67,71,71,15,14,14,28,156,184,184,48,48,48,32},
+    {127,127,127,191,191,255,255,127,127,191,191,191,127,127,127,191,191,255,255,127,126,190,189,189,123,123,119,183,175,239,223,95,127,191,191,191,127,127,127,191},
+    {161,161,163,195,199,206,174,188,184,216,208,208,161,161,163,67,71,78,46,60,184,216,208,208,255,191,191,223,223,223,255,191,191,223,223,95,127,63,63,95},
+    {127,127,127,191,191,255,255,127,127,191,191,191,127,127,127,191,191,255,255,127,126,190,189,189,123,123,119,183,175,239,223,95,127,191,191,191,127,127,127,191},
     {127,127,127,191,191,255,255,127,127,191,191,191,127,127,127,191,191,255,255,127,126,190,189,189,123,123,119,183,175,239,223,95,127,191,191,191,127,127,127,191}
 };
 
 enum { FREE_NOEL, PICK_EDIT, PICK_DEL, MOVING, ASK_DEL }
-new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo","astrale","polaire","royale","boreale","filante","voute"};
+new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo","astrale","polaire","royale","boreale","filante","voute","marche","voute10","voute20"};
 // Milieu de chaque modele sur son axe X, pour le centrer devant le joueur.
-new const Float:CenterX[] = {-0.51,-0.94,-0.94,-0.94,-0.59,-0.65,-0.65,0.60,0.0,0.0,0.0,0.0,0.0,0.0};
-// Distance devant le joueur et hauteur a l'apparition. Les modeles 9 a 14 passent au-dessus de la rue.
-new const Float:SpawnDist[] = {6.0,6.0,6.0,6.0,6.0,6.0,6.0,6.0,12.0,12.0,12.0,12.0,12.0,22.0};
-new const Float:SpawnUp[] = {0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4.5,4.5,4.5,4.5,4.5,4.5};
+new const Float:CenterX[] = {-0.51,-0.94,-0.94,-0.94,-0.59,-0.65,-0.65,0.60,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0};
+// Distance devant le joueur et hauteur a l'apparition. Les modeles 9 a 14, 16 et 17
+// passent au-dessus de la rue. L'arche du marche (15) est posee au sol.
+new const Float:SpawnDist[] = {6.0,6.0,6.0,6.0,6.0,6.0,6.0,6.0,12.0,12.0,12.0,12.0,12.0,22.0,9.0,12.0,17.0};
+new const Float:SpawnUp[] = {0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4.5,4.5,4.5,4.5,4.5,4.5,-1.0,4.5,4.5};
 new DB:base, bool:ready;
 new obj[LIMIT_NOEL], kind[LIMIT_NOEL], owner[LIMIT_NOEL], bool:draft[LIMIT_NOEL];
 new mode[MAX_PLAYERS], target[MAX_PLAYERS];
@@ -70,7 +74,7 @@ new txtNoel5[] = "Ajouter\nModifier\nSupprimer\nLister les decorations proches";
 new txtNoel6[] = "Choisir";
 new txtNoel7[] = "Fermer";
 new txtNoel8[] = "Noel | Modeles";
-new txtNoel9[] = "1. Comete\n2. Flocon\n3. Sapin\n4. Couronne\n5. Aurore\n6. Cascade\n7. Zenith\n8. Duo\n9. Astrale\n10. Polaire\n11. Royale\n12. Boreale\n13. Filante\n14. Voute (30 m)";
+new txtNoel9[] = "1. Comete\n2. Flocon\n3. Sapin\n4. Couronne\n5. Aurore\n6. Cascade\n7. Zenith\n8. Duo\n9. Astrale\n10. Polaire\n11. Royale\n12. Boreale\n13. Filante\n14. Voute (30 m)\n15. Marche de Noel\n16. Voute (10 m)\n17. Voute (20 m)";
 new txtNoel10[] = "Placer";
 new txtNoel11[] = "Retour";
 new txtNoel12[] = "/noel";
@@ -318,7 +322,7 @@ stock BeginNoel(p,i,action)
 }
 stock AddNoel(p,k)
 {
-    if(k<0 || k>=sizeof Names) return MSG(p,"Modele inconnu. Utilise un numero de 1 a 14 ou /noel add pour voir la liste.");
+    if(k<0 || k>=sizeof Names) return MSG(p,"Modele inconnu. Utilise un numero de 1 a 17 ou /noel add pour voir la liste.");
     new Float:x,Float:y,Float:z,Float:a;
     GetPlayerPos(p,x,y,z);
     GetPlayerFacingAngle(p,a);
