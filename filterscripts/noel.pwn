@@ -14,6 +14,10 @@
 // 19605 : transparence sans ecriture de profondeur, pour les lueurs.
 #define BASE_MODEL 19059
 #define BASE_LIGHT 19605
+// Heures de jeu entre lesquelles les lumieres sont visibles (la plage passe minuit).
+// Le client suit l'heure de chaque joueur : /jour et /nuit comptent donc aussi.
+#define NIGHT_ON 20
+#define NIGHT_OFF 6
 #define FIRST_MODEL (-18502)
 #define FIRST_GLOW (-18700)
 #define FIRST_LIGHT (-18530)
@@ -310,7 +314,11 @@ public BaladeNoelStatus()
 
 stock LoadNoel(baseid,id,const file[])
 {
-    if(AddSimpleModel(-1,baseid,id,file,"noel.txd")) return 1;
+    if(baseid==BASE_LIGHT)
+    {
+        if(AddSimpleModelTimed(-1,baseid,id,file,"noel.txd",NIGHT_ON,NIGHT_OFF)) return 1;
+    }
+    else if(AddSimpleModel(-1,baseid,id,file,"noel.txd")) return 1;
     printf("[Noel] Echec modele %s. Verifier artwork, ID et fichiers.",file);
     return 0;
 }
@@ -468,8 +476,11 @@ public OnPlayerCommandText(playerid,cmdtext[])
     if(!strcmp(cmd,"anim",true)) return SwitchNoel(p);
     if(!strcmp(cmd,"etat",true))
     {
-        new line[128];
-        format(line,sizeof line,"Animation %s | decorations eclairees : %d | pas %d/40 | changements envoyes : %d",animNoel ? ("active") : ("coupee"),litCount,stepNoel,moveCount);
+        new line[144],hour,minute;
+        GetPlayerTime(p,hour,minute);
+        format(line,sizeof line,"Ton heure : %02d:%02d, lumieres %s (%dh a %dh)",hour,minute,(hour>=NIGHT_ON || hour<NIGHT_OFF) ? ("visibles") : ("eteintes"),NIGHT_ON,NIGHT_OFF);
+        MSG(p,line);
+        format(line,sizeof line,"Animation %s | decorations proches : %d | pas %d/40 | changements envoyes : %d",animNoel ? ("active") : ("coupee"),litCount,stepNoel,moveCount);
         return MSG(p,line);
     }
     if(!strcmp(cmd,"list",true))

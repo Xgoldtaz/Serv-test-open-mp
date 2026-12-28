@@ -52,7 +52,7 @@ Ouvre `Catalogue-Noel-HD.html` localement dans un navigateur compatible WebGL 2.
 | Voûte 30m (4 barres de 24 m) | `/noel add 16` | -18515 |
 | Marché de Noël (arche au sol, cônes solides) | `/noel add 17` | -18516 |
 
-Les IDs -18530 à -18665 et -18700 à -18716 sont réservés aux lueurs et aux groupes de LED. `/noel etat` indique si l’animation tourne.
+Les IDs -18530 à -18665 et -18700 à -18716 sont réservés aux lueurs et aux groupes de LED. `/noel etat` indique si l’animation tourne. Les lumières ne sont visibles que de 20 h à 6 h, selon l’heure de chaque joueur (`/nuit` et `/jour`).
 
 Tu peux aussi utiliser le nom, par exemple `/noel add aurore`. Déplace l’objet et valide avec la disquette. Utilise `/noel edit`, `/noel del`, `/noel list`, `/noel anim` (animation ou LED fixes) et `/noel cancel`. Conserve `scriptfiles/noel.db` lors des mises à jour.
 
