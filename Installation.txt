@@ -88,8 +88,9 @@ reflets n’apparaissent que la nuit, sur une décoration posée droite.
 Les lumières existent seulement si un joueur est à moins de 110 m, pour 48
 décorations au plus (NEAR_DIST et MAX_LIT dans noel.pwn).
 N’utilise pas SetObjectMaterial sur nos modèles : cela les rend noirs.
-Le client ignore la collision contenue dans les modèles personnalisés. Seule
-l’arche Marché de Noël est solide : le script y place 20 piliers SA-MP invisibles
+Les DFF contiennent leur collision au format SA-MP (bloc 0x253F2FF, COL3). Elle
+donne aussi le volume qui sert au jeu à décider si l’objet est visible : ne la
+retire pas. L’arche Marché de Noël a en plus 20 piliers SA-MP invisibles
 (objet 18762), retirés pendant l’édition et remis moins d’une seconde après.
 Le catalogue lit les mêmes modèles et séquences. Son rendu est indicatif.
 Vérifie aussi la sauvegarde des placements après redémarrage.

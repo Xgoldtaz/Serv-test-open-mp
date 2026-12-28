@@ -65,8 +65,8 @@ new const Float:SpawnDist[] = {6.0,6.0,6.0,6.0,6.0,6.0,6.0,6.0,12.0,12.0,12.0,12
 new const Float:SpawnUp[] = {0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4.5,4.5,4.5,4.5,4.5,4.5,-1.0,4.5,4.5};
 // Ordre du menu. Les numeros internes, enregistres dans noel.db, ne changent pas.
 new const MenuOrder[] = {0,1,2,3,4,5,6,7,8,9,10,11,12,15,16,13,14};
-// Collision de l'arche. Le client ignore la collision contenue dans les modeles
-// personnalises : on place des piliers SA-MP d'origine, rendus invisibles.
+// Collision renforcee de l'arche : des piliers SA-MP d'origine, invisibles,
+// en plus de la collision contenue dans les modeles.
 #define ARCHE 14
 #define SOLIDS 20
 #define SOLID_MODEL 18762
