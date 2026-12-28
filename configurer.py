@@ -21,7 +21,7 @@ if not isinstance(side, list):
     raise SystemExit("Le paramètre pawn.side_scripts doit être une liste.")
 models = root / art.get("models_path", "models")
 names = "comete flocon sapin couronne aurore cascade zenith duo".split()
-files = [models / (name + ".dff") for name in names]
+files = [models / (name + end) for name in names for end in (".dff", "_f.dff")]
 files += [models / "noel.txd", root / "filterscripts/noel.amx"]
 if not args.garder_gamemode:
     files.append(root / "gamemodes/balade.amx")

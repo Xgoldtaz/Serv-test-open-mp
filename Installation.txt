@@ -6,9 +6,10 @@ Sauvegarde tes fichiers et désactive les anciens scripts de guirlande.
 Cette version réutilise le numéro de Comète V2. Ne charge pas les deux.
 Copie le contenu de models dans le dossier des modèles du serveur.
 Active useartwork 1 dans server.cfg ou artwork.enable dans config.json.
-Laisse le script enregistrer les huit modèles. Ne double pas les entrées
-dans artconfig.txt. Vérifie que les IDs -18502 à -18509 sont disponibles.
-Si nécessaire, change FIRST_MODEL pour réserver huit numéros consécutifs
+Laisse le script enregistrer les seize modèles (huit animés, huit fixes). Ne double pas les entrées
+dans artconfig.txt. Vérifie que les IDs -18502 à -18509
+et -18512 à -18519 sont disponibles.
+Si nécessaire, change FIRST_MODEL et FIRST_FIXED pour réserver huit numéros consécutifs
 décroissants. Vérifie aussi les dialogues 28440 à 28442.
 
 Le script est déjà compilé. Pour le modifier, recompile noel.pwn avec Pawno.
@@ -48,7 +49,7 @@ si ton gamemode utilise ses propres grades.
 /noel anim              Activer ou couper l’animation (couleurs fixes)
 /noel cancel            Abandonner l’action ou quitter la sélection
 
-L’ajout crée un objet provisoire 3,5 m devant toi. Déplace-le avec les axes
+L’ajout crée un objet provisoire 6 m devant toi. Déplace-le avec les axes
 et règle sa rotation. Clique sur la disquette pour enregistrer. Échap annule
 l’édition et retire un ajout provisoire. Si la sélection à la souris est
 difficile, utilise list puis le numéro de placement sans le signe #.
@@ -58,24 +59,20 @@ Une petite collision centrale facilite la sélection. Place le motif en hauteur.
 
 3. Migration depuis la V7
 Serveur arrêté, sauvegarde scriptfiles/noel.db et conserve-le en place.
-Remplace ensemble les huit DFF, noel.txd et les deux fichiers noel.amx et
+Remplace ensemble les seize DFF, noel.txd et les deux fichiers noel.amx et
 noel.pwn. Garde tes IDs et tes éventuelles adaptations dans la source, puis
 recompile si tu les as modifiées. Relance le serveur et reconnecte les clients.
 Les placements sont globaux et partagés entre les mondes. La limite du pack
 est de 128 placements, sous réserve de places disponibles dans le pool global.
 
 4. Qualité et performances
-Dix-huit textures DXT1 avec leurs couleurs intégrées et niveaux de détail
-précalculés. Le TXD partagé occupe environ 1,2 Mio. Les reflets sont intégrés
-aux textures. L’aperçu WebGL 2 reprend les maillages et les textures, avec
-un éclairage indicatif. Le rendu des transparences et des effets 2DFX dépend du client.
-Le catalogue permet de tourner, zoomer et déplacer verticalement la vue.
-
-La proximité est vérifiée toutes les secondes dans un rayon de 85 m.
-Le script met à jour les couleurs toutes les 200 ms, par paliers,
-et ignore les couleurs inchangées. Les LED d’Aurore changent toutes les 600 ms.
-HD_BUDGET limite les appels de changement de matériau par passage à 24
-pour l’animation. Le traitement reprend à tour de rôle si le budget est atteint.
-Les changements sont globaux. Sur une zone très dense, la cadence par objet
-peut donc diminuer. Vérifie le débit et les FPS sur ton serveur de test avant
-un déploiement à grande échelle. Vérifie aussi la sauvegarde après redémarrage.
+La lumière et ses halos sont intégrés aux modèles, de jour comme de nuit.
+L’animation UV est contenue dans les DFF et jouée par le client : le serveur
+n’envoie aucun changement de couleur. N’utilise pas SetObjectMaterial sur ces
+modèles : cela retire leur éclairage intégré et les rend noirs.
+Les fichiers *_f.dff sont les versions à couleurs fixes de /noel anim. Ce
+réglage revient à « animé » après un redémarrage (voir animNoel dans noel.pwn).
+Les collisions sont des petites boîtes qui suivent la forme des décorations.
+Le catalogue lit les mêmes DFF et TXD que le jeu et peut afficher les
+collisions. Le rendu exact des transparences dépend du client.
+Vérifie aussi la sauvegarde des placements après redémarrage.
