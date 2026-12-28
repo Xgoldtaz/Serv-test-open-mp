@@ -20,10 +20,10 @@ side = pawn.setdefault("side_scripts", [])
 if not isinstance(side, list):
     raise SystemExit("Le paramètre pawn.side_scripts doit être une liste.")
 models = root / art.get("models_path", "models")
-names = "comete flocon sapin couronne aurore cascade zenith duo astrale polaire royale boreale filante voute30 marche voute10 voute20".split()
+names = "comete flocon sapin couronne aurore cascade zenith duo astrale polaire royale boreale filante voute30 marche voute10 voute20 chalet".split()
 files = [models / (name + end) for name in names for end in (".dff", "_g.dff")]
-files += [models / f"{name}_{g}.dff" for name in names for g in range(8 if name in ("aurore", "astrale", "polaire", "royale", "boreale", "filante", "voute30", "marche", "voute10", "voute20") else 7)]
-files += [models / "noel.txd", root / "filterscripts/noel.amx"]
+files += [models / f"{name}_{g}.dff" for name in names for g in range(8 if name in ("aurore", "astrale", "polaire", "royale", "boreale", "filante", "voute30", "marche", "voute10", "voute20", "chalet") else 7)]
+files += [models / "noel.txd", models / "chalet.txd", models / "chalet_d.dff", root / "filterscripts/noel.amx"]
 if not args.garder_gamemode:
     files.append(root / "gamemodes/balade.amx")
     pawn["main_scripts"] = ["balade 1"]
