@@ -3,7 +3,7 @@
 // Commissariat de Los Santos amenage : portes automatiques, ascenseur, cellules.
 // Placer les fichiers lspd*.dff et lspd.txd dans le dossier models/.
 
-#define FIRST_LSPD     (-20000)   // 22 numeros decroissants, jusqu'a -20021
+#define FIRST_LSPD     (-20000)   // 27 numeros decroissants, jusqu'a -20026
 #define BASE_SOLID     19059
 #define BASE_GLASS     19605
 #define DIALOG_LIFT    20500
@@ -11,13 +11,16 @@
 #define INFO           0xBCE7FFFF
 
 #define TEXTURES_JEU   1          // textures de GTA sur les meubles sur mesure (0 = textures du pack)
-#define FILES          22
+#define FILES          27
 #define BODY           17
 #define MODEL_CAR      17
 #define MODEL_LANDING  18
 #define MODEL_DOOR     19
 #define MODEL_PANE     20
 #define MODEL_CELL     21
+#define MODEL_LEAF     22         // puis bois, metal, metal large, double, petit double
+#define VEHICULES      1          // voitures de police et fourriere du parking (0 = aucune)
+#define DOOR_RANGE     2.0
 #define FLOORS         4          // 0 rez-de-chaussee, 1 et 2 etages, 3 sous-sol
 #define CELLS          11
 #define LIFT_X         1574.30
@@ -31,7 +34,8 @@ new const Files[FILES][] =
     "lspd_ext.dff","lspd_fen.dff","lspd_cour.dff","lspd_vitres.dff","lspd_park.dff",
     "lspd_n0.dff","lspd_n1.dff","lspd_n2.dff","lspd_n3.dff",
     "lspd_m0a.dff","lspd_m0b.dff","lspd_m1a.dff","lspd_m1b.dff","lspd_m2a.dff","lspd_m2b.dff","lspd_m3a.dff","lspd_m3b.dff",
-    "lspd_cabine.dff","lspd_palier.dff","lspd_porte.dff","lspd_portev.dff","lspd_grille.dff"
+    "lspd_cabine.dff","lspd_palier.dff","lspd_porte.dff","lspd_portev.dff","lspd_grille.dff",
+    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff"
 };
 new Txd[] = "lspd.txd";
 new const Float:Fixed[BODY][4] =    // x, y, z, distance d'affichage
@@ -72,8 +76,13 @@ new const Float:Cell[CELLS][2] =
     {1554.8800,-1706.9400}
 };
 new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, cell[CELLS], furniture[sizeof GameObjects];
+new doorLeaf[sizeof Doors][2], bool:doorOpen[sizeof Doors];
+new smallObj[MAX_PLAYERS][MAX_SMALL], smallFloor[MAX_PLAYERS], smallTurn;
+#if VEHICULES
+new parked[sizeof Cars];
+#endif
 new Text3D:label[FLOORS+CELLS];
-new cellOpen[CELLS], entryOpen, liftFloor, liftMoving, ready, entryTimer, liftTimer;
+new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, liftMoving, ready, entryTimer, liftTimer;
 new txtEntry[]="EntryTick", txtLift[]="LiftGo", txtInt[]="i";
 forward EntryTick();
 forward LiftGo(target);
@@ -108,6 +117,30 @@ stock MoveEntry(open)
         MoveObject(pane[i],DOOR_X,y,DOOR_Z,2.6);
     }
 }
+// Doors : etage, type, axe du mur (1 = le long de X), ligne, centre, sens, 2 vantaux
+stock LeafPos(d,i,bool:open,&Float:x,&Float:y)
+{
+    new Float:w=LeafWidth[Doors[d][1]], Float:p=DoorPos[d][1];
+    if(Doors[d][3]) p+=(i?1.0:-1.0)*w*(open?1.50:0.50);
+    else if(open) p+=float(Doors[d][2+2])*(w+0.02);
+    if(Doors[d][2]) { x=p; y=DoorPos[d][0]; }
+    else { x=DoorPos[d][0]; y=p; }
+}
+stock MoveDoor(d,bool:open)
+{
+    new Float:x,Float:y;
+    doorOpen[d]=open;
+    for(new i=0;i<=Doors[d][3];i++)
+    {
+        LeafPos(d,i,open,x,y);
+        MoveObject(doorLeaf[d][i],x,y,FloorZ[Doors[d][0]],2.4);
+    }
+}
+stock MoveCell(c,open)
+{
+    cellOpen[c]=open;
+    MoveObject(cell[c],Cell[c][0]+(open?1.12:0.0),Cell[c][1],DOOR_Z,1.8);
+}
 stock MoveLanding(floor,open)
 {
     for(new i=0;i<2;i++) MoveObject(landing[floor][i],SHAFT_X,LIFT_Y+(i?1.0:-1.0)*(open?0.88:0.30),FloorZ[floor],0.9);
@@ -137,11 +170,63 @@ public OnObjectMoved(objectid)
     }
     return 1;
 }
+// petits accessoires : crees pour le joueur, seulement au niveau ou il se trouve
+stock SmallProps(playerid,floor)
+{
+    new old=smallFloor[playerid]-1, n;
+    if(old==floor) return 1;
+    if(old>=0) for(new i=0;i<SmallStart[old+1]-SmallStart[old];i++) if(smallObj[playerid][i])
+    {
+        DestroyPlayerObject(playerid,smallObj[playerid][i]);
+        smallObj[playerid][i]=0;
+    }
+    smallFloor[playerid]=floor+1;
+    if(floor>=0) for(new i=SmallStart[floor];i<SmallStart[floor+1];i++)
+    {
+        n=CreatePlayerObject(playerid,SmallObjects[i],SmallPos[i][0],SmallPos[i][1],SmallPos[i][2],0.0,0.0,SmallPos[i][3],45.0);
+        smallObj[playerid][i-SmallStart[floor]]=(n==INVALID_OBJECT_ID) ? 0 : n;
+    }
+    return 1;
+}
+stock SmallCheck(playerid,Float:x,Float:y,Float:z)
+{
+    if(x<1518.0 || x>1618.0 || y<-1728.0 || y>-1628.0 || z>30.0 || z<2.0) return SmallProps(playerid,-1);
+    return SmallProps(playerid,z<12.4 ? 3 : (z<18.2 ? 0 : (z<22.2 ? 1 : 2)));
+}
 public EntryTick()
 {
-    new near;
-    for(new i=0;i<MAX_PLAYERS && !near;i++) if(IsPlayerConnected(i) && IsPlayerInRangeOfPoint(i,3.2,DOOR_X,LIFT_Y,DOOR_Z+1.0)) near=1;
+    new near, bool:want[sizeof Doors], cells[CELLS], Float:x, Float:y, Float:z, Float:a, Float:b;
+    for(new i=0;i<MAX_PLAYERS;i++)
+    {
+        if(!IsPlayerConnected(i)) continue;
+        GetPlayerPos(i,x,y,z);
+        if(!smallTurn) SmallCheck(i,x,y,z);
+        if(x<1540.0 || x>1580.0 || y<-1716.0 || y>-1636.0 || z<4.0 || z>27.0) continue;
+        if(x>1552.5 && x<1559.2 && y>-1678.4 && y<-1672.8 && z>14.5 && z<18.0) near=1;
+        for(new d=0;d<sizeof Doors;d++)
+        {
+            a=z-FloorZ[Doors[d][0]];
+            if(want[d] || a<-0.5 || a>2.6) continue;
+            // a : distance au mur, b : decalage le long du mur
+            if(Doors[d][2]) { a=floatabs(y-DoorPos[d][0]); b=floatabs(x-DoorPos[d][1]); }
+            else { a=floatabs(x-DoorPos[d][0]); b=floatabs(y-DoorPos[d][1]); }
+            if(a<DOOR_RANGE && b<(Doors[d][3]?1.7:1.3)) want[d]=true;
+        }
+        // cellules : detection cote couloir seulement, un detenu ne s'ouvre pas tout seul
+        if(z>14.5 && z<18.0) for(new c=0;c<CELLS;c++)
+        {
+            a=(Cell[c][1]<-1708.0) ? (y-Cell[c][1]) : (Cell[c][1]-y);
+            if(a>0.10 && a<1.05 && floatabs(x-Cell[c][0])<0.75) cells[c]=1;
+        }
+    }
+    smallTurn=(smallTurn+1)%3;
     if(near!=entryOpen) MoveEntry(near);
+    for(new d=0;d<sizeof Doors;d++) if(want[d]!=doorOpen[d]) MoveDoor(d,want[d]);
+    for(new c=0;c<CELLS;c++)
+    {
+        if(cellHold[c]>0) { cellHold[c]--; cells[c]=1; }
+        if(cells[c]!=cellOpen[c]) MoveCell(c,cells[c]);
+    }
     return 1;
 }
 public OnFilterScriptInit()
@@ -164,10 +249,19 @@ public OnFilterScriptInit()
     for(new c=0;c<CELLS;c++)
     {
         cell[c]=CreateObject(FIRST_LSPD-MODEL_CELL,Cell[c][0],Cell[c][1],DOOR_Z,0.0,0.0,0.0,120.0);
-        label[FLOORS+c]=Create3DTextLabel("Cellule : touche Y",INFO,Cell[c][0],Cell[c][1],DOOR_Z+1.3,2.5,0,1);
+        label[FLOORS+c]=Create3DTextLabel("Cellule automatique | Y de l'interieur",INFO,Cell[c][0],Cell[c][1],DOOR_Z+1.3,2.5,0,1);
     }
     for(new i=0;i<sizeof GameObjects;i++)
-        furniture[i]=CreateObject(GameObjects[i],GamePos[i][0],GamePos[i][1],GamePos[i][2],0.0,0.0,GamePos[i][3],60.0);
+        furniture[i]=CreateObject(GameObjects[i],GamePos[i][0],GamePos[i][1],GamePos[i][2],0.0,GamePos[i][4],GamePos[i][3],GameObjects[i]==2653 ? 120.0 : 60.0);
+    for(new d=0;d<sizeof Doors;d++) for(new i=0;i<=Doors[d][3];i++)
+    {
+        new Float:x,Float:y;
+        LeafPos(d,i,false,x,y);
+        doorLeaf[d][i]=CreateObject(FIRST_LSPD-MODEL_LEAF-Doors[d][1],x,y,FloorZ[Doors[d][0]],0.0,0.0,(Doors[d][2]?0.0:90.0)+(((Doors[d][3] && i) || (!Doors[d][3] && Doors[d][4]>0)) ? 180.0 : 0.0),80.0);
+    }
+#if VEHICULES
+    for(new i=0;i<sizeof Cars;i++) parked[i]=CreateVehicle(Cars[i],CarPos[i][0],CarPos[i][1],CarPos[i][2],CarPos[i][3],-1,-1,600);
+#endif
 #if TEXTURES_JEU
     for(new i=0;i<sizeof Skins;i++)
     {
@@ -188,10 +282,15 @@ public OnFilterScriptExit()
     if(entryTimer) KillTimer(entryTimer);
     if(liftTimer) KillTimer(liftTimer);
     ready=0;
+    for(new i=0;i<MAX_PLAYERS;i++) if(IsPlayerConnected(i)) SmallProps(i,-1);
     for(new i=0;i<BODY;i++) DestroyObject(body[i]);
     for(new i=0;i<2;i++) { DestroyObject(leaf[i]); DestroyObject(pane[i]); }
     for(new f=0;f<FLOORS;f++) for(new i=0;i<2;i++) DestroyObject(landing[f][i]);
     DestroyObject(cabin);
+    for(new d=0;d<sizeof Doors;d++) for(new i=0;i<=Doors[d][3];i++) DestroyObject(doorLeaf[d][i]);
+#if VEHICULES
+    for(new i=0;i<sizeof Cars;i++) if(parked[i]) DestroyVehicle(parked[i]);
+#endif
     for(new i=0;i<sizeof GameObjects;i++) DestroyObject(furniture[i]);
     for(new c=0;c<CELLS;c++) DestroyObject(cell[c]);
     for(new i=0;i<sizeof label;i++) Delete3DTextLabel(label[i]);
@@ -200,6 +299,13 @@ public OnFilterScriptExit()
 public OnPlayerConnect(playerid)
 {
     RemoveLspd(playerid);
+    smallFloor[playerid]=0;
+    for(new i=0;i<MAX_SMALL;i++) smallObj[playerid][i]=0;
+    return 1;
+}
+public OnPlayerDisconnect(playerid,reason)
+{
+    smallFloor[playerid]=0;
     return 1;
 }
 public OnPlayerKeyStateChange(playerid,newkeys,oldkeys)
@@ -227,11 +333,7 @@ public OnPlayerKeyStateChange(playerid,newkeys,oldkeys)
         d=floatsqroot((x-Cell[c][0])*(x-Cell[c][0])+(y-Cell[c][1])*(y-Cell[c][1]));
         if(d<m) { m=d; best=c; }
     }
-    if(best!=-1)
-    {
-        cellOpen[best]=!cellOpen[best];
-        MoveObject(cell[best],Cell[best][0]+(cellOpen[best]?1.12:0.0),Cell[best][1],DOOR_Z,1.5);
-    }
+    if(best!=-1) cellHold[best]=(cellHold[best]>0) ? 0 : 16; // ouverte 4 secondes
     return 1;
 }
 public OnDialogResponse(playerid,dialogid,response,listitem,inputtext[])
@@ -250,6 +352,6 @@ public OnPlayerCommandText(playerid,cmdtext[])
     SetPlayerPos(playerid,1536.0,-1675.6,13.6);
     SetPlayerFacingAngle(playerid,270.0);
     SetCameraBehindPlayer(playerid);
-    return SendClientMessage(playerid,INFO,"LSPD : ascenseur et cellules avec la touche Y, l'entree s'ouvre toute seule.");
+    return SendClientMessage(playerid,INFO,"LSPD : toutes les portes sont automatiques. Ascenseur avec la touche Y.");
 }
 #endif

@@ -40,11 +40,12 @@ Le filterscript `lspd` remplace le commissariat de Los Santos par une version ou
 | Étage 1 | Plateau d’enquêteurs, brigade criminelle, brigade routière, salle de réunion, laboratoire, scellés, serveurs, centre d’appels, salle des caméras, sport, formation, sanitaires |
 | Étage 2 | Salon et accueil de la direction, commandant, commandant adjoint, secrétariat de direction, conférence, archives, 2 bureaux de lieutenants, service juridique, affaires internes, cafétéria, salle de presse, sanitaires |
 
-- **Entrée** : la porte vitrée coulisse seule à l’approche.
+- **Portes** : les 50 portes intérieures (67 vantaux) et l’entrée coulissent seules à l’approche et rentrent dans le mur.
 - **Ascenseur** : touche `Y` devant les portes pour l’appeler, puis `Y` dans la cabine pour choisir l’étage.
-- **Cellules** : touche `Y` devant une grille pour l’ouvrir ou la fermer. Tous les joueurs peuvent le faire.
-- **Modèles** : 22 fichiers `lspd_*.dff` et `lspd.txd`, IDs -20000 à -20021. Dialogue 20500.
-- **Mobilier** : 822 objets d’origine de GTA (bureaux, chaises, armoires, plantes, distributeurs, armes…), listés dans `filterscripts/lspd_meubles.inc`. Les meubles sur mesure restants reçoivent des textures du jeu ; mets `TEXTURES_JEU` à 0 dans `lspd.pwn` pour les désactiver.
+- **Cellules** : la grille s’ouvre seule côté couloir. De l’intérieur, la touche `Y` l’ouvre 4 secondes. Tous les joueurs peuvent le faire.
+- **Modèles** : 27 fichiers `lspd_*.dff` et `lspd.txd`, IDs -20000 à -20026. Dialogue 20500.
+- **Mobilier** : 1 370 objets du jeu : 1 009 permanents et 361 petits accessoires (claviers, téléphones, tasses, dossiers…) créés pour chaque joueur à son étage seulement, listés dans `filterscripts/lspd_meubles.inc`. Les meubles sur mesure restants reçoivent des textures du jeu ; mets `TEXTURES_JEU` à 0 dans `lspd.pwn` pour les désactiver.
+- **Véhicules** : 16 véhicules de police et de fourrière au parking. Mets `VEHICULES` à 0 dans `lspd.pwn` et recompile pour les enlever.
 - **Objets retirés** : 3976, 3975, 4064, 4063, les deux portes fixes 1536 de l’entrée, et le parking 4032, 4232 et 4228.
 - **Intérieurs GTA** : le script appelle `DisableInteriorEnterExits()`, car le cône jaune d’origine se trouve juste devant la porte. Les entrées d’intérieur par défaut sont donc coupées sur toute la carte.
 - Ne charge pas `lspd_open` en même temps : il utilise aussi l’ID -20000. `configurer.py` le retire de la configuration.
