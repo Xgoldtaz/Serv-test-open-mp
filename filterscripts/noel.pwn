@@ -56,13 +56,15 @@ new const Steps[17][40] = {
 };
 
 enum { FREE_NOEL, PICK_EDIT, PICK_DEL, MOVING, ASK_DEL }
-new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo","astrale","polaire","royale","boreale","filante","voute","marche","voute10","voute20"};
+new const Names[][] = {"comete","flocon","sapin","couronne","aurore","cascade","zenith","duo","astrale","polaire","royale","boreale","filante","voute30","marche","voute10","voute20"};
 // Milieu de chaque modele sur son axe X, pour le centrer devant le joueur.
 new const Float:CenterX[] = {-0.51,-0.94,-0.94,-0.94,-0.59,-0.65,-0.65,0.60,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0};
 // Distance devant le joueur et hauteur a l'apparition. Les modeles 9 a 14, 16 et 17
 // passent au-dessus de la rue. L'arche du marche (15) est posee au sol.
 new const Float:SpawnDist[] = {6.0,6.0,6.0,6.0,6.0,6.0,6.0,6.0,12.0,12.0,12.0,12.0,12.0,22.0,9.0,12.0,17.0};
 new const Float:SpawnUp[] = {0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4.5,4.5,4.5,4.5,4.5,4.5,-1.0,4.5,4.5};
+// Ordre du menu. Les numeros internes, enregistres dans noel.db, ne changent pas.
+new const MenuOrder[] = {0,1,2,3,4,5,6,7,8,9,10,11,12,15,16,13,14};
 new DB:base, bool:ready;
 new obj[LIMIT_NOEL], kind[LIMIT_NOEL], owner[LIMIT_NOEL], bool:draft[LIMIT_NOEL];
 new mode[MAX_PLAYERS], target[MAX_PLAYERS];
@@ -74,7 +76,7 @@ new txtNoel5[] = "Ajouter\nModifier\nSupprimer\nLister les decorations proches";
 new txtNoel6[] = "Choisir";
 new txtNoel7[] = "Fermer";
 new txtNoel8[] = "Noel | Modeles";
-new txtNoel9[] = "1. Comete\n2. Flocon\n3. Sapin\n4. Couronne\n5. Aurore\n6. Cascade\n7. Zenith\n8. Duo\n9. Astrale\n10. Polaire\n11. Royale\n12. Boreale\n13. Filante\n14. Voute (30 m)\n15. Marche de Noel\n16. Voute (10 m)\n17. Voute (20 m)";
+new txtNoel9[] = "1. Comete\n2. Flocon\n3. Sapin\n4. Couronne\n5. Aurore\n6. Cascade\n7. Zenith\n8. Duo\n9. Astrale\n10. Polaire\n11. Royale\n12. Boreale\n13. Filante\n14. Voute 10m\n15. Voute 20m\n16. Voute 30m\n17. Marche de Noel";
 new txtNoel10[] = "Placer";
 new txtNoel11[] = "Retour";
 new txtNoel12[] = "/noel";
@@ -342,6 +344,12 @@ stock PickNoel(p,action)
     if(!SelectObject(p)) ResetNoel(p,0);
     return 1;
 }
+// Numero affiche dans le menu pour un modele interne.
+stock PlaceNoel(k)
+{
+    for(new n=0;n<sizeof MenuOrder;n++) if(MenuOrder[n]==k) return n+1;
+    return 0;
+}
 stock NumberNoel(const s[])
 {
     if(!s[0] || strlen(s)>5) return -1;
@@ -366,7 +374,7 @@ public OnPlayerCommandText(playerid,cmdtext[])
     if(!strcmp(cmd,"add",true))
     {
         if(!arg[0]) return ShowPlayerDialog(p,D_MODELS,DIALOG_STYLE_LIST,txtNoel8,txtNoel9,txtNoel10,txtNoel11);
-        for(new k=0;k<sizeof Names;k++) if(!strcmp(arg,Names[k],true) || NumberNoel(arg)==k+1 || (arg[0]=='-' && NumberNoel(arg[1])==k-FIRST_MODEL)) return AddNoel(p,k);
+        for(new k=0;k<sizeof Names;k++) if(!strcmp(arg,Names[k],true) || NumberNoel(arg)==PlaceNoel(k) || (arg[0]=='-' && NumberNoel(arg[1])==k-FIRST_MODEL)) return AddNoel(p,k);
         return MSG(p,"Utilise /noel add pour afficher les modeles.");
     }
     if(!strcmp(cmd,"edit",true) || !strcmp(cmd,"del",true))
@@ -465,7 +473,7 @@ public OnDialogResponse(playerid,dialogid,response,listitem,inputtext[])
     if(dialogid==D_MODELS)
     {
         if(!response) return OnPlayerCommandText(p,txtNoel12);
-        return AddNoel(p,listitem);
+        return (listitem>=0 && listitem<sizeof MenuOrder) ? AddNoel(p,MenuOrder[listitem]) : 1;
     }
     if(response) switch(listitem)
     {
