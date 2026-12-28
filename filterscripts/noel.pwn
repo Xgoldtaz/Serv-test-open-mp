@@ -65,6 +65,35 @@ new const Float:SpawnDist[] = {6.0,6.0,6.0,6.0,6.0,6.0,6.0,6.0,12.0,12.0,12.0,12
 new const Float:SpawnUp[] = {0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,4.5,4.5,4.5,4.5,4.5,4.5,-1.0,4.5,4.5};
 // Ordre du menu. Les numeros internes, enregistres dans noel.db, ne changent pas.
 new const MenuOrder[] = {0,1,2,3,4,5,6,7,8,9,10,11,12,15,16,13,14};
+// Collision de l'arche. Le client ignore la collision contenue dans les modeles
+// personnalises : on place des piliers SA-MP d'origine, rendus invisibles.
+#define ARCHE 14
+#define SOLIDS 20
+#define SOLID_MODEL 18762
+new solid[LIMIT_NOEL][SOLIDS],bool:solidOn[LIMIT_NOEL];
+// x, y, z, rx, ry, rz par rapport a l'arche. Pilier : 1 x 1 x 5 m, centre au milieu.
+new const Float:SolidPos[SOLIDS][6] = {
+    {-3.878,0.100,2.200,0.000,-10.500,22.500},
+    {-4.020,0.242,2.200,0.000,-10.500,67.500},
+    {-4.220,0.242,2.200,0.000,-10.500,112.500},
+    {-4.362,0.100,2.200,0.000,-10.500,157.500},
+    {-4.362,-0.100,2.200,0.000,-10.500,202.500},
+    {-4.220,-0.242,2.200,0.000,-10.500,247.500},
+    {-4.020,-0.242,2.200,0.000,-10.500,292.500},
+    {-3.878,-0.100,2.200,0.000,-10.500,337.500},
+    {4.362,0.100,2.200,0.000,-10.500,22.500},
+    {4.220,0.242,2.200,0.000,-10.500,67.500},
+    {4.020,0.242,2.200,0.000,-10.500,112.500},
+    {3.878,0.100,2.200,0.000,-10.500,157.500},
+    {3.878,-0.100,2.200,0.000,-10.500,202.500},
+    {4.020,-0.242,2.200,0.000,-10.500,247.500},
+    {4.220,-0.242,2.200,0.000,-10.500,292.500},
+    {4.362,-0.100,2.200,0.000,-10.500,337.500},
+    {-1.600,0.000,5.720,0.000,90.000,0.000},
+    {1.600,0.000,5.720,0.000,90.000,0.000},
+    {-2.350,0.000,5.100,0.000,64.000,0.000},
+    {2.350,0.000,5.100,0.000,116.000,0.000}
+};
 new DB:base, bool:ready;
 new obj[LIMIT_NOEL], kind[LIMIT_NOEL], owner[LIMIT_NOEL], bool:draft[LIMIT_NOEL];
 new mode[MAX_PLAYERS], target[MAX_PLAYERS];
@@ -94,7 +123,7 @@ stock SqlRun(sql[])
     db_free_result(r);
     return 1;
 }
-// Aucun SetObjectMaterial ici : changer une couleur retire l'eclairage
+// Aucun SetObjectMaterial sur nos modeles : changer une couleur retire l'eclairage
 // integre au modele et le rend noir. Les LED allumees sont des objets a part.
 stock SpawnNoel(i,k,Float:x,Float:y,Float:z,Float:a,Float:b,Float:c)
 {
@@ -148,6 +177,55 @@ stock LightsOn(i)
     }
     return 1;
 }
+stock SolidOff(i)
+{
+    if(!solidOn[i]) return 0;
+    for(new n=0;n<SOLIDS;n++)
+    {
+        if(solid[i][n]) DestroyObject(solid[i][n]);
+        solid[i][n]=0;
+    }
+    solidOn[i]=false;
+    return 1;
+}
+// Matrice de rotation d'un objet, dans l'ordre Z, X, Y utilise par le jeu.
+stock MatrixNoel(Float:a,Float:b,Float:c,Float:m[9])
+{
+    new Float:sx=floatsin(a,degrees),Float:cx=floatcos(a,degrees);
+    new Float:sy=floatsin(b,degrees),Float:cy=floatcos(b,degrees);
+    new Float:sz=floatsin(c,degrees),Float:cz=floatcos(c,degrees);
+    m[0]=cy*cz-sx*sy*sz; m[1]=-cx*sz; m[2]=sy*cz+sx*cy*sz;
+    m[3]=cy*sz+sx*sy*cz; m[4]=cx*cz;  m[5]=sy*sz-sx*cy*cz;
+    m[6]=-cx*sy;         m[7]=sx;     m[8]=cx*cy;
+}
+stock SolidNoel(i)
+{
+    if(solidOn[i] || kind[i]!=ARCHE) return 0;
+    new Float:x,Float:y,Float:z,Float:a,Float:b,Float:c,Float:m[9],Float:q[9],Float:r[9];
+    GetObjectPos(obj[i],x,y,z);
+    GetObjectRot(obj[i],a,b,c);
+    MatrixNoel(a,b,c,m);
+    solidOn[i]=true;
+    for(new n=0;n<SOLIDS;n++)
+    {
+        new Float:u=SolidPos[n][0],Float:v=SolidPos[n][1],Float:w=SolidPos[n][2];
+        MatrixNoel(SolidPos[n][3],SolidPos[n][4],SolidPos[n][5],q);
+        for(new l=0;l<3;l++) for(new k=0;k<3;k++) r[l*3+k]=m[l*3]*q[k]+m[l*3+1]*q[3+k]+m[l*3+2]*q[6+k];
+        new Float:t=r[7];
+        if(t>1.0) t=1.0;
+        if(t<-1.0) t=-1.0;
+        new o=CreateObject(SOLID_MODEL,x+m[0]*u+m[1]*v+m[2]*w,y+m[3]*u+m[4]*v+m[5]*w,z+m[6]*u+m[7]*v+m[8]*w,asin(t),atan2(-r[6],r[8]),atan2(-r[1],r[4]),150.0);
+        if(o==INVALID_OBJECT_ID || !o)
+        {
+            print("[Noel] Collision de l'arche incomplete. Verifier la limite d'objets.");
+            solid[i][n]=0;
+            continue;
+        }
+        SetObjectMaterial(o,0,19297,"matlights","invisible",0);
+        solid[i][n]=o;
+    }
+    return 1;
+}
 public LightTick()
 {
     stepNoel=(stepNoel+1)%40;
@@ -181,6 +259,8 @@ public NearTick()
             GetObjectPos(obj[i],x,y,z);
             for(new p=0;p<MAX_PLAYERS;p++) if(IsPlayerConnected(p) && IsPlayerInRangeOfPoint(p,NEAR_DIST,x,y,z)) { near=true; break; }
         }
+        if(owner[i] && mode[owner[i]-1]==MOVING) SolidOff(i);
+        else SolidNoel(i);
         if(near) LightsOn(i);
         else LightsOff(i);
     }
@@ -195,6 +275,7 @@ stock SwitchNoel(p)
 stock RemoveNoel(i)
 {
     LightsOff(i);
+    SolidOff(i);
     if(obj[i]) DestroyObject(obj[i]);
     obj[i]=0;
     draft[i]=false;
@@ -317,6 +398,7 @@ stock BeginNoel(p,i,action)
     {
         mode[p]=MOVING;
         LightsOff(i);
+        SolidOff(i);
         if(!EditObject(p,obj[i])) return ResetNoel(p,0);
         MSG(p,"Deplace ou tourne la decoration. Disquette pour valider, Echap pour annuler.");
     }
@@ -418,6 +500,7 @@ public OnPlayerSelectObject(playerid,type,objectid,modelid,Float:fX,Float:fY,Flo
         {
             if(obj[i]==objectid) return BeginNoel(p,i,action);
             for(new g=0;g<=GROUPS;g++) if(lights[i][g] && lights[i][g]==objectid) return BeginNoel(p,i,action);
+            for(new g=0;g<SOLIDS;g++) if(solid[i][g] && solid[i][g]==objectid) return BeginNoel(p,i,action);
         }
     }
     return MSG(p,"Objet hors pack. Utilise /noel list pour retrouver les numeros.");
