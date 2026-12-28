@@ -174,7 +174,16 @@ new txtNoel15[] = "noel.db";
 new txtNoel16[] = "CREATE TABLE IF NOT EXISTS decos(id INTEGER PRIMARY KEY,k INTEGER,x REAL,y REAL,z REAL,a REAL,b REAL,c REAL)";
 new txtNoel17[] = "SELECT id,k,x,y,z,a,b,c FROM decos ORDER BY id";
 
-stock Allowed(p) return IsPlayerAdmin(p);
+// 0 : tous les joueurs peuvent utiliser /noel. 1 : admins RCON seulement.
+#define ADMIN_ONLY 0
+stock Allowed(p)
+{
+    #if ADMIN_ONLY != 0
+        return IsPlayerAdmin(p);
+    #else
+        return IsPlayerConnected(p);
+    #endif
+}
 stock SqlRun(sql[])
 {
     new DBResult:r = db_query(base,sql);

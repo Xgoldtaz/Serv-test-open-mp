@@ -23,8 +23,9 @@ Le dossier scriptfiles doit exister
 et être accessible en écriture. Redémarre le serveur avant la connexion
 des joueurs. Vérifie la ligne [Noel] dans la console.
 Aucun plugin externe n’est requis
-par le code. L’accès passe par IsPlayerAdmin (RCON). Adapte Allowed(p)
-si ton gamemode utilise ses propres grades.
+par le code. Tous les joueurs peuvent utiliser /noel, y compris
+pour déplacer ou supprimer. Pour le réserver aux admins RCON, mets ADMIN_ONLY
+à 1 dans noel.pwn et recompile, ou adapte Allowed(p) à tes propres grades.
 
 2. Modèles et commandes
 1  comete     -18502   Trois étoiles et spirale de LED

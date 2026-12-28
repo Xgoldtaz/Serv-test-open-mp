@@ -20,7 +20,7 @@ Pour changer de ville ou demander un véhicule, mets-toi à pied dans un endroit
 2. Télécharge [le dépôt en ZIP](https://github.com/Xgoldtaz/Serv-test-open-mp/archive/refs/heads/main.zip). Copie le contenu du dossier extrait à côté de ton `omp-server` et de ton `config.json`. Si tu utilises un dossier de modèles personnalisé, place les fichiers de `models/` dans celui-ci.
 3. Lance `python configurer.py` avec Python 3. Le script sauvegarde la configuration, sélectionne **Balade** comme gamemode principal, active les modèles et conserve les autres scripts secondaires. Pour installer uniquement les décorations, utilise `python configurer.py --garder-gamemode`. Sans Python, règle `pawn.main_scripts` sur `["balade 1"]`, retire uniquement `"filterscripts/noel"` de `pawn.side_scripts` et active `artwork.enable` dans [config.json](https://open.mp/docs/server/config.json).
 4. Vérifie que les IDs ci-dessous sont libres. Les modèles sont enregistrés par le script, sans doublon dans artconfig.txt. Redémarre le serveur et vérifie les messages `[Balade]` et `[Noel]` dans la console.
-5. Connecte un client compatible avec les modèles personnalisés. Le menu `/noel` est réservé aux admins RCON. Configure tes accès en local. Ne publie jamais ton config.json ni sa sauvegarde.
+5. Connecte un client compatible avec les modèles personnalisés. Le menu `/noel` est ouvert à tous les joueurs (ajout, déplacement et suppression). Pour le réserver aux admins RCON, mets `ADMIN_ONLY` à 1 dans `noel.pwn` et recompile. Configure tes accès en local. Ne publie jamais ton config.json ni sa sauvegarde.
 
 ## Chargement des filterscripts
 
