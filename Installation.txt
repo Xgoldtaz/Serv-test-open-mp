@@ -130,3 +130,13 @@ pendant l’édition, puis reviennent. La fumée se règle ou se retire avec
 SMOKE_DOWN et SMOKE_MODEL dans noel.pwn. Catalogue-Chalets.html les montre en 3D.
 Le catalogue lit les mêmes modèles et séquences. Son rendu est indicatif.
 Vérifie aussi la sauvegarde des placements après redémarrage.
+
+Commissariat LSPD
+-----------------
+Fichiers : filterscripts/lspd.amx, models/lspd_*.dff (18) et models/lspd.txd.
+IDs -20000 a -20017, dialogue 20500. Balade le charge au demarrage. Avec un
+autre gamemode, configurer.py l'ajoute a pawn.side_scripts.
+Retire l'ancien script lspd_open : il utilise le meme ID -20000.
+/lspd : aller devant le batiment. Touche Y : ascenseur et cellules.
+Le script coupe les entrees d'interieur par defaut de GTA sur toute la carte.
+Pour desactiver /lspd, mets TELEPORT_CMD a 0 dans lspd.pwn et recompile.

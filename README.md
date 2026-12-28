@@ -1,4 +1,4 @@
-# Open.mp · Balade libre et Noël HD
+# Open.mp · Balade libre, commissariat LSPD et Noël HD
 
 Le gamemode **Balade** démarre à Pershing Square, Los Santos. Choisis « Spawn » à la connexion. Tu peux te déplacer sans inscription, à pied ou en véhicule. Les fichiers Pawn et AMX sont dans [gamemodes](gamemodes). Le serveur open.mp lui-même doit être installé séparément.
 
@@ -10,6 +10,7 @@ Le gamemode **Balade** démarre à Pershing Square, Los Santos. Choisis « Spawn
 | `/retirer` | Retirer ton véhicule |
 | `/ls`, `/sf`, `/lv` | Aller à Los Santos, San Fierro ou Las Venturas |
 | `/jour`, `/nuit` | Régler ton heure personnelle |
+| `/lspd` | Aller devant le commissariat de Los Santos |
 | `/aide` | Afficher les commandes |
 
 Pour changer de ville ou demander un véhicule, mets-toi à pied dans un endroit dégagé. Chaque joueur peut avoir un véhicule à la fois. Il disparaît à la déconnexion. Après une mort, tu réapparais dans la dernière ville choisie.
@@ -27,6 +28,25 @@ Pour changer de ville ou demander un véhicule, mets-toi à pied dans un endroit
 Balade lance `loadfs noel` depuis `OnGameModeInit` si le script est absent. Garde **les deux AMX à jour** et laisse `filterscripts/noel.amx` dans son dossier. Une seconde après le démarrage, vérifie le message `[Balade] noel.amx actif.` dans la console. Un redémarrage de Balade conserve le script déjà chargé.
 
 Pour migrer, serveur arrêté, remplace les deux AMX et relance `python configurer.py`. Le script retire les entrées de Noël de `pawn.side_scripts` quand Balade assure le chargement. Les autres entrées restent en place. Avec `--garder-gamemode` et un autre mode, Noël reste dans la configuration. Garde `scriptfiles/noel.db`.
+
+## Commissariat LSPD
+
+Le filterscript `lspd` remplace le commissariat de Los Santos par une version ouverte et meublée sur trois niveaux. Il est chargé par Balade au démarrage (`loadfs lspd`).
+
+| Niveau | Pièces |
+| --- | --- |
+| Rez-de-chaussée | Accueil, dépôt de plaintes, 2 salles d’interrogatoire, identification, 11 cellules et poste de garde, fouille, secrétariat, salle de pause, armurerie, vestiaires et douches, briefing, sanitaires |
+| Étage 1 | Plateau d’enquêteurs, brigade criminelle, brigade routière, salle de réunion, laboratoire, scellés, serveurs, centre d’appels, salle des caméras, sport, formation, sanitaires |
+| Étage 2 | Salon et accueil de la direction, commandant, commandant adjoint, secrétariat de direction, conférence, archives, 2 bureaux de lieutenants, service juridique, affaires internes, cafétéria, salle de presse, sanitaires |
+
+- **Entrée** : la porte vitrée coulisse seule à l’approche.
+- **Ascenseur** : touche `Y` devant les portes pour l’appeler, puis `Y` dans la cabine pour choisir l’étage.
+- **Cellules** : touche `Y` devant une grille pour l’ouvrir ou la fermer. Tous les joueurs peuvent le faire.
+- **Modèles** : 18 fichiers `lspd_*.dff` et `lspd.txd`, IDs -20000 à -20017. Dialogue 20500.
+- **Objets retirés** : 3976, 3975, 4064, 4063, plus les deux portes fixes 1536 de l’entrée.
+- **Intérieurs GTA** : le script appelle `DisableInteriorEnterExits()`, car le cône jaune d’origine se trouve juste devant la porte. Les entrées d’intérieur par défaut sont donc coupées sur toute la carte.
+- Ne charge pas `lspd_open` en même temps : il utilise aussi l’ID -20000. `configurer.py` le retire de la configuration.
+- Le garage souterrain d’origine et sa rampe ne sont pas modifiés.
 
 ## Catalogue
 

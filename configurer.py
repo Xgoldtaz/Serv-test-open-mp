@@ -25,6 +25,8 @@ sol = "bonhomme perenoel traineau renne grandsapin sapinled cadeaux cadeauled bo
 files = [models / (name + end) for name in names for end in (".dff", "_g.dff")]
 files += [models / f"{name}_{g}.dff" for name in names for g in range(8 if name in ("aurore", "astrale", "polaire", "royale", "boreale", "filante", "voute30", "marche", "voute10", "voute20", "chalet", "vinchaud", "bijoux", "crepes", "bougies", "jouets", "fromages") else 7)]
 files += [models / "noel.txd", models / "chalet.txd", models / "decos.txd", *(models / f"{name}{end}.dff" for name in sol for end in ("", "_g", "_0", "_1", "_2", "_3")), *(models / f"{name}_d.dff" for name in names[17:]), root / "filterscripts/noel.amx"]
+lspd = "ext fen cour vitres n0 n1 n2 m0a m0b m1a m1b m2a m2b cabine palier porte portev grille".split()
+files += [*(models / f"lspd_{name}.dff" for name in lspd), models / "lspd.txd", root / "filterscripts/lspd.amx"]
 if not args.garder_gamemode:
     files.append(root / "gamemodes/balade.amx")
     pawn["main_scripts"] = ["balade 1"]
@@ -44,11 +46,11 @@ uses_balade = bool(main) and all(
     script_name(item.split()[0]) in ("balade", "gamemodes/balade")
     for item in main if item.strip()
 )
-# Balade charge Noel. Avec un autre gamemode, open.mp doit le charger.
-is_noel = {"filterscripts/noel", "noel"}
-side[:] = [item for item in side if script_name(item) not in is_noel]
+# Balade charge Noel et LSPD. Avec un autre gamemode, open.mp doit les charger.
+pack = {"filterscripts/noel", "noel", "filterscripts/lspd", "lspd", "filterscripts/lspd_open", "lspd_open"}
+side[:] = [item for item in side if script_name(item) not in pack]
 if not uses_balade:
-    side.append("filterscripts/noel")
+    side += ["filterscripts/noel", "filterscripts/lspd"]
 (root / "scriptfiles").mkdir(exist_ok=True)
 if settings == json.loads(before.decode("utf-8-sig")):
     print("Le pack est déjà configuré.")
