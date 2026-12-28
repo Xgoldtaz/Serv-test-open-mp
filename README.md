@@ -47,8 +47,9 @@ Ouvre `Catalogue-Noel-HD.html` localement dans un navigateur compatible WebGL 2.
 | Royale (motif de 12 m, traverse de 24 m) | `/noel add 11` | -18512 |
 | Boréale (motif de 12 m, traverse de 24 m) | `/noel add 12` | -18513 |
 | Filante (motif de 12 m, traverse de 24 m) | `/noel add 13` | -18514 |
+| Voûte (plafond de 12 × 30 m, 4 barres de 24 m) | `/noel add 14` | -18515 |
 
-Les IDs -18530 à -18633 et -18640 à -18652 sont réservés aux lueurs et aux groupes de LED. `/noel etat` indique si l’animation tourne.
+Les IDs -18530 à -18641 et -18700 à -18713 sont réservés aux lueurs et aux groupes de LED. `/noel etat` indique si l’animation tourne.
 
 Tu peux aussi utiliser le nom, par exemple `/noel add aurore`. Déplace l’objet et valide avec la disquette. Utilise `/noel edit`, `/noel del`, `/noel list`, `/noel anim` (animation ou LED fixes) et `/noel cancel`. Conserve `scriptfiles/noel.db` lors des mises à jour.
 

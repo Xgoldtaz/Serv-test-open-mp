@@ -6,9 +6,9 @@ Sauvegarde tes fichiers et désactive les anciens scripts de guirlande.
 Cette version réutilise le numéro de Comète V2. Ne charge pas les deux.
 Copie le contenu de models dans le dossier des modèles du serveur.
 Active useartwork 1 dans server.cfg ou artwork.enable dans config.json.
-Laisse le script enregistrer les 123 modèles (structures, lueurs et groupes de LED). Ne double pas les entrées
-dans artconfig.txt. Vérifie que les IDs -18502 à -18514
--18530 à -18633 et -18640 à -18652 sont disponibles.
+Laisse le script enregistrer les 133 modèles (structures, lueurs et groupes de LED). Ne double pas les entrées
+dans artconfig.txt. Vérifie que les IDs -18502 à -18515
+-18530 à -18641 et -18700 à -18713 sont disponibles.
 Si nécessaire, change FIRST_MODEL, FIRST_GLOW et FIRST_LIGHT pour réserver huit numéros consécutifs
 décroissants. Vérifie aussi les dialogues 28440 à 28442.
 
@@ -43,6 +43,7 @@ si ton gamemode utilise ses propres grades.
 11 royale     -18512   Traverse : drapés dorés, étoiles et boules rouges
 12 boreale    -18513   Traverse : rubans d’aurore verts, bleus et violets
 13 filante    -18514   Traverse : grande étoile filante et sa traînée
+14 voute      -18515   Plafond de guirlandes de 30 m, 4 barres de 24 m tous les 10 m
 
 /noel                   Menu principal
 /noel add               Liste des modèles
@@ -57,7 +58,7 @@ si ton gamemode utilise ses propres grades.
 /noel cancel            Abandonner l’action ou quitter la sélection
 
 L’ajout crée un objet provisoire 6 m devant toi
-(12 m et en hauteur pour les traverses 9 à 13). Déplace-le avec les axes
+(12 m et en hauteur pour les traverses 9 à 13, 22 m pour la voûte). Déplace-le avec les axes
 et règle sa rotation. Clique sur la disquette pour enregistrer. Échap annule
 l’édition et retire un ajout provisoire. Si la sélection à la souris est
 difficile, utilise list puis le numéro de placement sans le signe #.
