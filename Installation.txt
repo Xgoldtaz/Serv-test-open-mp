@@ -141,8 +141,8 @@ Retire l'ancien script lspd_open : il utilise le meme ID -20000.
 Les portes et les cellules sont automatiques (Y pour sortir d'une cellule).
 Le script coupe les entrees d'interieur par defaut de GTA sur toute la carte.
 L'ascenseur dessert le sous-sol (parking), le rez-de-chaussee et deux etages.
-Le script utilise environ 1120 objets, plus 186 au maximum par joueur : prevois
-la place dans la limite de 2000. Il cree aussi 16 vehicules (VEHICULES a 0 pour
+Le script utilise 108 objets permanents, plus 300 meubles au maximum par joueur
+(limite du serveur : 1000). Il cree aussi 16 vehicules (VEHICULES a 0 pour
 les enlever).
 Pour recompiler lspd.pwn, garde lspd_meubles.inc dans le meme dossier.
 Pour desactiver /lspd, mets TELEPORT_CMD a 0 dans lspd.pwn et recompile.

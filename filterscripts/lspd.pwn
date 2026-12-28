@@ -21,6 +21,10 @@
 #define MODEL_LEAF     22         // puis bois, metal, metal large, double, petit double
 #define VEHICULES      1          // voitures de police et fourriere du parking (0 = aucune)
 #define DOOR_RANGE     2.0
+#define MAX_NEAR       300        // meubles charges en meme temps pour un joueur
+#define NEAR_STEP      40         // meubles crees par passage
+#define NEAR_IN        24.0       // rayon de chargement dans les etages
+#define NEAR_PARK      42.0       // rayon de chargement au parking
 #define FLOORS         4          // 0 rez-de-chaussee, 1 et 2 etages, 3 sous-sol
 #define CELLS          11
 #define LIFT_X         1574.30
@@ -75,9 +79,10 @@ new const Float:Cell[CELLS][2] =
     {1552.1800,-1706.9400},
     {1554.8800,-1706.9400}
 };
-new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, cell[CELLS], furniture[sizeof GameObjects];
+new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, cell[CELLS];
 new doorLeaf[sizeof Doors][2], bool:doorOpen[sizeof Doors];
-new smallObj[MAX_PLAYERS][MAX_SMALL], smallFloor[MAX_PLAYERS], smallTurn;
+new near_[MAX_PLAYERS][MAX_NEAR]; // meuble+1 dans les 16 bits hauts, objet joueur dans les 16 bits bas
+new nearCount[MAX_PLAYERS], nearTurn;
 #if VEHICULES
 new parked[sizeof Cars];
 #endif
@@ -170,28 +175,62 @@ public OnObjectMoved(objectid)
     }
     return 1;
 }
-// petits accessoires : crees pour le joueur, seulement au niveau ou il se trouve
-stock SmallProps(playerid,floor)
+// Mobilier : cree pour chaque joueur, a son niveau et autour de lui seulement.
+// Le client et le serveur plafonnent a 1000 objets : tout charger d'un coup fait planter le jeu.
+stock PropFloor(Float:x,Float:y,Float:z)
 {
-    new old=smallFloor[playerid]-1, n;
-    if(old==floor) return 1;
-    if(old>=0) for(new i=0;i<SmallStart[old+1]-SmallStart[old];i++) if(smallObj[playerid][i])
+    if(x<1505.0 || x>1630.0 || y<-1740.0 || y>-1615.0 || z>32.0 || z<2.0) return -1;
+    return z<12.4 ? 3 : (z<18.2 ? 0 : (z<22.2 ? 1 : 2));
+}
+stock PropsClear(playerid)
+{
+    for(new s=0;s<MAX_NEAR && nearCount[playerid]>0;s++) if(near_[playerid][s])
     {
-        DestroyPlayerObject(playerid,smallObj[playerid][i]);
-        smallObj[playerid][i]=0;
+        DestroyPlayerObject(playerid,near_[playerid][s]&0xFFFF);
+        near_[playerid][s]=0;
+        nearCount[playerid]--;
     }
-    smallFloor[playerid]=floor+1;
-    if(floor>=0) for(new i=SmallStart[floor];i<SmallStart[floor+1];i++)
+    nearCount[playerid]=0;
+}
+stock PropsNear(playerid,Float:x,Float:y,Float:z)
+{
+    new floor=PropFloor(x,y,z);
+    if(floor<0) { if(nearCount[playerid]) PropsClear(playerid); return 1; }
+    new bool:have[MAX_FLOOR], first=FloorStart[floor], last=FloorStart[floor+1], k, o, slot, left=NEAR_STEP;
+    new Float:range=(floor==3)?NEAR_PARK:NEAR_IN, Float:far=(range+5.0)*(range+5.0), Float:a, Float:b, Float:lim;
+    for(new s=0;s<MAX_NEAR;s++) if(near_[playerid][s])
     {
-        n=CreatePlayerObject(playerid,SmallObjects[i],SmallPos[i][0],SmallPos[i][1],SmallPos[i][2],0.0,0.0,SmallPos[i][3],45.0);
-        smallObj[playerid][i-SmallStart[floor]]=(n==INVALID_OBJECT_ID) ? 0 : n;
+        k=(near_[playerid][s]>>>16)-1;
+        if(k>=first && k<last)
+        {
+            a=GamePos[k][0]-x; b=GamePos[k][1]-y;
+            if(a*a+b*b<far) { have[k-first]=true; continue; }
+        }
+        DestroyPlayerObject(playerid,near_[playerid][s]&0xFFFF);
+        near_[playerid][s]=0;
+        nearCount[playerid]--;
+    }
+    // les plus proches d'abord
+    for(new pass=0;pass<2;pass++)
+    {
+        lim=pass ? range*range : 100.0;
+        for(k=first;k<last;k++)
+        {
+            if(have[k-first]) continue;
+            a=GamePos[k][0]-x; b=GamePos[k][1]-y;
+            if(a*a+b*b>=lim) continue;
+            if(left<=0 || nearCount[playerid]>=MAX_NEAR) return 1;
+            while(slot<MAX_NEAR && near_[playerid][slot]) slot++;
+            if(slot>=MAX_NEAR) return 1;
+            o=CreatePlayerObject(playerid,GameObjects[k],GamePos[k][0],GamePos[k][1],GamePos[k][2],0.0,GamePos[k][4],GamePos[k][3],60.0);
+            if(o<=0 || o==INVALID_OBJECT_ID) return 1;
+            near_[playerid][slot]=((k+1)<<16)|o;
+            nearCount[playerid]++;
+            have[k-first]=true;
+            left--;
+        }
     }
     return 1;
-}
-stock SmallCheck(playerid,Float:x,Float:y,Float:z)
-{
-    if(x<1518.0 || x>1618.0 || y<-1728.0 || y>-1628.0 || z>30.0 || z<2.0) return SmallProps(playerid,-1);
-    return SmallProps(playerid,z<12.4 ? 3 : (z<18.2 ? 0 : (z<22.2 ? 1 : 2)));
 }
 public EntryTick()
 {
@@ -200,7 +239,7 @@ public EntryTick()
     {
         if(!IsPlayerConnected(i)) continue;
         GetPlayerPos(i,x,y,z);
-        if(!smallTurn) SmallCheck(i,x,y,z);
+        if((i&1)==nearTurn) PropsNear(i,x,y,z);
         if(x<1540.0 || x>1580.0 || y<-1716.0 || y>-1636.0 || z<4.0 || z>27.0) continue;
         if(x>1552.5 && x<1559.2 && y>-1678.4 && y<-1672.8 && z>14.5 && z<18.0) near=1;
         for(new d=0;d<sizeof Doors;d++)
@@ -219,7 +258,7 @@ public EntryTick()
             if(a>0.10 && a<1.05 && floatabs(x-Cell[c][0])<0.75) cells[c]=1;
         }
     }
-    smallTurn=(smallTurn+1)%3;
+    nearTurn=1-nearTurn;
     if(near!=entryOpen) MoveEntry(near);
     for(new d=0;d<sizeof Doors;d++) if(want[d]!=doorOpen[d]) MoveDoor(d,want[d]);
     for(new c=0;c<CELLS;c++)
@@ -251,13 +290,11 @@ public OnFilterScriptInit()
         cell[c]=CreateObject(FIRST_LSPD-MODEL_CELL,Cell[c][0],Cell[c][1],DOOR_Z,0.0,0.0,0.0,120.0);
         label[FLOORS+c]=Create3DTextLabel("Cellule automatique | Y de l'interieur",INFO,Cell[c][0],Cell[c][1],DOOR_Z+1.3,2.5,0,1);
     }
-    for(new i=0;i<sizeof GameObjects;i++)
-        furniture[i]=CreateObject(GameObjects[i],GamePos[i][0],GamePos[i][1],GamePos[i][2],0.0,GamePos[i][4],GamePos[i][3],GameObjects[i]==2653 ? 120.0 : 60.0);
     for(new d=0;d<sizeof Doors;d++) for(new i=0;i<=Doors[d][3];i++)
     {
         new Float:x,Float:y;
         LeafPos(d,i,false,x,y);
-        doorLeaf[d][i]=CreateObject(FIRST_LSPD-MODEL_LEAF-Doors[d][1],x,y,FloorZ[Doors[d][0]],0.0,0.0,(Doors[d][2]?0.0:90.0)+(((Doors[d][3] && i) || (!Doors[d][3] && Doors[d][4]>0)) ? 180.0 : 0.0),80.0);
+        doorLeaf[d][i]=CreateObject(FIRST_LSPD-MODEL_LEAF-Doors[d][1],x,y,FloorZ[Doors[d][0]],0.0,0.0,(Doors[d][2]?0.0:90.0)+(((Doors[d][3] && i) || (!Doors[d][3] && Doors[d][4]>0)) ? 180.0 : 0.0),50.0);
     }
 #if VEHICULES
     for(new i=0;i<sizeof Cars;i++) parked[i]=CreateVehicle(Cars[i],CarPos[i][0],CarPos[i][1],CarPos[i][2],CarPos[i][3],-1,-1,600);
@@ -274,6 +311,7 @@ public OnFilterScriptInit()
     entryTimer=SetTimer(txtEntry,250,true);
     ready=1;
     for(new i=0;i<BODY;i++) if(!body[i] || body[i]==INVALID_OBJECT_ID) ready=0;
+    for(new d=0;d<sizeof Doors;d++) for(new i=0;i<=Doors[d][3];i++) if(!doorLeaf[d][i] || doorLeaf[d][i]==INVALID_OBJECT_ID) ready=0;
     print(ready ? ("[LSPD] Commissariat charge.") : ("[LSPD] Objets incomplets : verifier models/ et la limite d'objets."));
     return 1;
 }
@@ -282,7 +320,7 @@ public OnFilterScriptExit()
     if(entryTimer) KillTimer(entryTimer);
     if(liftTimer) KillTimer(liftTimer);
     ready=0;
-    for(new i=0;i<MAX_PLAYERS;i++) if(IsPlayerConnected(i)) SmallProps(i,-1);
+    for(new i=0;i<MAX_PLAYERS;i++) if(IsPlayerConnected(i)) PropsClear(i);
     for(new i=0;i<BODY;i++) DestroyObject(body[i]);
     for(new i=0;i<2;i++) { DestroyObject(leaf[i]); DestroyObject(pane[i]); }
     for(new f=0;f<FLOORS;f++) for(new i=0;i<2;i++) DestroyObject(landing[f][i]);
@@ -291,7 +329,6 @@ public OnFilterScriptExit()
 #if VEHICULES
     for(new i=0;i<sizeof Cars;i++) if(parked[i]) DestroyVehicle(parked[i]);
 #endif
-    for(new i=0;i<sizeof GameObjects;i++) DestroyObject(furniture[i]);
     for(new c=0;c<CELLS;c++) DestroyObject(cell[c]);
     for(new i=0;i<sizeof label;i++) Delete3DTextLabel(label[i]);
     return 1;
@@ -299,13 +336,14 @@ public OnFilterScriptExit()
 public OnPlayerConnect(playerid)
 {
     RemoveLspd(playerid);
-    smallFloor[playerid]=0;
-    for(new i=0;i<MAX_SMALL;i++) smallObj[playerid][i]=0;
+    nearCount[playerid]=0;
+    for(new i=0;i<MAX_NEAR;i++) near_[playerid][i]=0;
     return 1;
 }
 public OnPlayerDisconnect(playerid,reason)
 {
-    smallFloor[playerid]=0;
+    nearCount[playerid]=0;
+    for(new i=0;i<MAX_NEAR;i++) near_[playerid][i]=0;
     return 1;
 }
 public OnPlayerKeyStateChange(playerid,newkeys,oldkeys)
