@@ -114,12 +114,13 @@ new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, liftTarget, liftMovi
 #define TWIN_TIME      50         // creation et retrait du double, en ms ; il suit ensuite chaque paquet du joueur
 #define TWIN_RANGE     6.0        // distance au miroir a partir de laquelle le double apparait
 #define TWIN_GAP       0.60       // le double reste toujours a cette distance derriere la glace
-#define TWIN_LEAD      40         // avance fixe en ms, ajoutee au ping pour compenser le retard
+#define TWIN_LEAD      0          // avance fixe en ms, ajoutee au ping pour compenser le retard
 #define TWIN_LEAD_MAX  220        // avance totale maximale, en ms
+#define TWIN_AHEAD     0.50       // le double n'est jamais avance de plus que cette distance, en metres
 #define TWIN_QUIET     90         // sans paquet depuis ce delai (ms), le joueur est considere a l'arret
 #define TWIN_NEAR      1.30       // plus pres que ca de la glace, le double marche au lieu de courir
 new mirSet[MAX_PLAYERS], mirRoom[MAX_PLAYERS], mirObj[MAX_PLAYERS][MIR_MAX], mirDoor[MAX_PLAYERS][MIR_DOORS][2], mirHide[MAX_PLAYERS][MIRRORS];
-new twin[MAX_PLAYERS], twinMove[MAX_PLAYERS], twinWant[MAX_PLAYERS], twinSame[MAX_PLAYERS], twinTick[MAX_PLAYERS], twinHold[MAX_PLAYERS], Float:twinFast[MAX_PLAYERS], bool:twinAnim[MAX_PLAYERS], Float:twinPos[MAX_PLAYERS][3], Float:twinAng[MAX_PLAYERS], Float:twinSeen[MAX_PLAYERS], mirCount, mirTimer;
+new twin[MAX_PLAYERS], twinMove[MAX_PLAYERS], twinWant[MAX_PLAYERS], twinSame[MAX_PLAYERS], twinTick[MAX_PLAYERS], twinHold[MAX_PLAYERS], twinMode[MAX_PLAYERS], Float:twinFast[MAX_PLAYERS], bool:twinAnim[MAX_PLAYERS], Float:twinPos[MAX_PLAYERS][3], Float:twinAng[MAX_PLAYERS], Float:twinSeen[MAX_PLAYERS], mirCount, mirTimer;
 new txtMirror[]="MirrorTick", txtEntry[]="EntryTick", txtLift[]="LiftGo", txtTop[]="TopGo", txtInt[]="i";
 forward EntryTick();
 forward MirrorTick();
@@ -353,8 +354,9 @@ stock TwinAim(playerid,k,bool:moving,&Float:x,&Float:y,&Float:z,&Float:a,&Float:
     if(!ud && !lr) moving=false;
     if(!moving) speed=0.0;
     // aucune avance a l'arret ou pendant un freinage ; vers la glace, jamais plus du tiers de ce qui reste
-    if(moving && speed>twinFast[playerid]*0.8)
+    if(moving && !twinMode[playerid] && speed>twinFast[playerid]*0.8)
     {
+        if(speed*s>TWIN_AHEAD) s=TWIN_AHEAD/speed;
         vx*=s; vy*=s;
         room=(MirPlane[k]-(MirAxis[k]?y:x)-TWIN_GAP)*0.333;
         if(room<0.0) room=0.0;
@@ -366,7 +368,7 @@ stock TwinAim(playerid,k,bool:moving,&Float:x,&Float:y,&Float:z,&Float:a,&Float:
     // rotation : meme anticipation, limitee
     turn=a-twinSeen[playerid];
     if(turn>180.0) turn-=360.0; else if(turn<-180.0) turn+=360.0;
-    if(moving && now>twinTick[playerid] && now-twinTick[playerid]<200) turn=Limit(turn*float(lead)/float(now-twinTick[playerid]),-35.0,35.0); else turn=0.0;
+    if(moving && !twinMode[playerid] && now>twinTick[playerid] && now-twinTick[playerid]<200) turn=Limit(turn*float(lead)/float(now-twinTick[playerid]),-35.0,35.0); else turn=0.0;
     twinSeen[playerid]=a;
     a+=turn*0.6;
     Reflect(k,x,y);
@@ -381,17 +383,19 @@ stock TwinFollow(playerid,bool:moving)
 {
     new Float:x,Float:y,Float:z,Float:a,Float:speed, mode, k=mirSet[playerid]-1, id=twin[playerid]-1;
     TwinAim(playerid,k,moving,x,y,z,a,speed);
-    // animations du tapis de course : elles restent sur place, contrairement a celles de la marche
+    // lockx et locky a 1 : l'avancee contenue dans l'animation deplace vraiment l'acteur, donc chaque SetActorPos
+    // l'annule. A 0 elle s'ajoutait a l'image sans que le serveur puisse la corriger (decalage de 2 m).
     mode=(speed>6.3) ? 3 : ((speed>3.0) ? 2 : ((speed>0.4) ? 1 : 0));
     if(mode>1 && (MirAxis[k]?y:x)-MirPlane[k]<TWIN_NEAR) mode=1;
+    if(twinMode[playerid]==2) mode=0; // mode 2 : aucun mouvement de jambes
     // l'arret est immediat ; seul un changement d'allure attend une confirmation
     if(mode==twinWant[playerid]) twinSame[playerid]++; else { twinWant[playerid]=mode; twinSame[playerid]=0; }
     if(mode!=twinMove[playerid] && (!mode || twinSame[playerid]>0))
     {
         twinMove[playerid]=mode;
-        if(mode==3) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_sprint",4.1,1,0,0,0,0);
-        else if(mode==2) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_jog",4.1,1,0,0,0,0);
-        else if(mode==1) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_walk",4.1,1,0,0,0,0);
+        if(mode==3) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_sprint",4.1,1,1,1,0,0);
+        else if(mode==2) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_jog",4.1,1,1,1,0,0);
+        else if(mode==1) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_walk",4.1,1,1,1,0,0);
         else { ApplyActorAnimation(id,"PED","IDLE_STANCE",16.0,1,0,0,0,0); twinHold[playerid]=10; } // remplace la course au lieu de la laisser finir
     }
     // apres un arret, la position est renvoyee pendant une demi-seconde pour annuler tout glissement
@@ -659,7 +663,7 @@ public OnPlayerConnect(playerid)
 {
     RemoveLspd(playerid);
     MirrorReset(playerid,false);
-    twinAnim[playerid]=false;
+    twinAnim[playerid]=false; twinMode[playerid]=0;
     nearCount[playerid]=0;
     for(new i=0;i<MAX_NEAR;i++) near_[playerid][i]=0;
     return 1;
@@ -726,6 +730,13 @@ public OnDialogResponse(playerid,dialogid,response,listitem,inputtext[])
 #if TELEPORT_CMD
 public OnPlayerCommandText(playerid,cmdtext[])
 {
+    if(!strcmp(cmdtext,"/reflet",true) && cmdtext[0])
+    {
+        twinMode[playerid]=(twinMode[playerid]+1)%3;
+        if(twinMode[playerid]==0) return SendClientMessage(playerid,INFO,"Reflet 1/3 : marche et course, avec anticipation du ping (reglage normal).");
+        if(twinMode[playerid]==1) return SendClientMessage(playerid,INFO,"Reflet 2/3 : marche et course, sans anticipation.");
+        return SendClientMessage(playerid,INFO,"Reflet 3/3 : position seule, sans mouvement des jambes.");
+    }
     if(strcmp(cmdtext,"/lspd",true) || !cmdtext[0]) return 0;
     if(GetPlayerState(playerid)!=PLAYER_STATE_ONFOOT) return SendClientMessage(playerid,INFO,"Mets-toi a pied pour utiliser /lspd.");
     SetPlayerInterior(playerid,0);

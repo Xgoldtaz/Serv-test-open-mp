@@ -13,6 +13,7 @@ Le gamemode **Balade** démarre à Pershing Square, Los Santos. Choisis « Spawn
 | `/noeltp` | Visiter une par une les décorations automatiques |
 | `/noelmap` | Retirer ou remettre les décorations automatiques (admin RCON) |
 | `/lspd` | Aller devant le commissariat de Los Santos |
+| `/reflet` | Changer le mode du reflet dans les miroirs (3 modes, pour comparer) |
 | `/aide` | Afficher les commandes |
 
 Pour changer de ville ou demander un véhicule, mets-toi à pied dans un endroit dégagé. Chaque joueur peut avoir un véhicule à la fois. Il disparaît à la déconnexion. Après une mort, tu réapparais dans la dernière ville choisie.
