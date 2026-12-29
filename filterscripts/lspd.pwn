@@ -117,6 +117,7 @@ new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, liftTarget, liftMovi
 #define TWIN_LEAD      0          // avance fixe en ms, ajoutee au ping pour compenser le retard
 #define TWIN_LEAD_MAX  220        // avance totale maximale, en ms
 #define TWIN_AHEAD     0.50       // le double n'est jamais avance de plus que cette distance, en metres
+#define TWIN_MODE      1          // mode de depart : 0 avec anticipation du ping, 1 sans anticipation, 2 sans mouvement des jambes
 #define TWIN_QUIET     90         // sans paquet depuis ce delai (ms), le joueur est considere a l'arret
 #define TWIN_NEAR      1.30       // plus pres que ca de la glace, le double marche au lieu de courir
 new mirSet[MAX_PLAYERS], mirRoom[MAX_PLAYERS], mirObj[MAX_PLAYERS][MIR_MAX], mirDoor[MAX_PLAYERS][MIR_DOORS][2], mirHide[MAX_PLAYERS][MIRRORS];
@@ -558,6 +559,7 @@ public EntryTick()
 }
 public OnFilterScriptInit()
 {
+    for(new i=0;i<MAX_PLAYERS;i++) twinMode[i]=TWIN_MODE; // joueurs deja connectes au chargement
     DisableInteriorEnterExits(); // sinon le cone jaune de GTA teleporte devant la porte
     for(new i=0;i<FILES;i++) AddSimpleModel(-1,(i==3 || i==MODEL_PANE || i==MODEL_GLOW)?BASE_GLASS:BASE_SOLID,FIRST_LSPD-i,Files[i],Txd);
     for(new i=0;i<BODY;i++) body[i]=CreateObject(FIRST_LSPD-i,Fixed[i][0],Fixed[i][1],Fixed[i][2],0.0,0.0,0.0,Fixed[i][3]);
@@ -663,7 +665,7 @@ public OnPlayerConnect(playerid)
 {
     RemoveLspd(playerid);
     MirrorReset(playerid,false);
-    twinAnim[playerid]=false; twinMode[playerid]=0;
+    twinAnim[playerid]=false; twinMode[playerid]=TWIN_MODE;
     nearCount[playerid]=0;
     for(new i=0;i<MAX_NEAR;i++) near_[playerid][i]=0;
     return 1;
@@ -733,8 +735,8 @@ public OnPlayerCommandText(playerid,cmdtext[])
     if(!strcmp(cmdtext,"/reflet",true) && cmdtext[0])
     {
         twinMode[playerid]=(twinMode[playerid]+1)%3;
-        if(twinMode[playerid]==0) return SendClientMessage(playerid,INFO,"Reflet 1/3 : marche et course, avec anticipation du ping (reglage normal).");
-        if(twinMode[playerid]==1) return SendClientMessage(playerid,INFO,"Reflet 2/3 : marche et course, sans anticipation.");
+        if(twinMode[playerid]==0) return SendClientMessage(playerid,INFO,"Reflet 1/3 : marche et course, avec anticipation du ping.");
+        if(twinMode[playerid]==1) return SendClientMessage(playerid,INFO,"Reflet 2/3 : marche et course, sans anticipation (reglage normal).");
         return SendClientMessage(playerid,INFO,"Reflet 3/3 : position seule, sans mouvement des jambes.");
     }
     if(strcmp(cmdtext,"/lspd",true) || !cmdtext[0]) return 0;
