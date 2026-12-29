@@ -111,6 +111,7 @@ new Text3D:label[FLOORS+CELLS+2];
 new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, liftTarget, liftMoving, topAt, topMoving, ready, entryTimer, liftTimer, topTimer;
 // Miroirs. Le mur est ouvert derriere la glace : on y voit la piece inversee (modele calcule), ses objets
 // inverses et un acteur qui recopie le joueur. Le tout est cree pour celui qui est dans la piece.
+#define MIR_LEAF       0.065      // avance de la porte reflechie devant le mur
 #define TWIN_TIME      50         // creation et retrait du double, en ms ; il suit ensuite chaque paquet du joueur
 #define TWIN_RANGE     6.0        // distance au miroir a partir de laquelle le double apparait
 #define TWIN_GAP       0.60       // le double reste toujours a cette distance derriere la glace
@@ -275,6 +276,8 @@ stock MirrorDoor(playerid,q,bool:move)
     {
         LeafPos(d,i,doorOpen[d],x,y);
         Reflect(k,x,y);
+        // porte d'entree de la piece : juste devant le vrai mur de la piece voisine, sinon il la cache
+        if(Doors[d][2]!=MirAxis[k]) { if(MirAxis[k]) x+=MIR_LEAF; else y+=MIR_LEAF; }
         if(move) { if(mirDoor[playerid][q][i]) MovePlayerObject(playerid,mirDoor[playerid][q][i],x,y,FloorZ[Doors[d][0]]+0.012,2.4); continue; }
         a=(Doors[d][2]?0.0:90.0)+(((Doors[d][3] && i) || (!Doors[d][3] && Doors[d][4]>0)) ? 180.0 : 0.0);
         a=MirAxis[k] ? (0.0-a) : (180.0-a);
@@ -305,7 +308,7 @@ stock MirrorOn(playerid,k)
 stock MirrorZone(playerid,Float:x,Float:y,Float:z)
 {
     new want;
-    for(new k=0;k<MIRRORS;k++) if(InMir(MirView[k],x,y,z)) { want=k+1; break; }
+    for(new k=0;k<MIRRORS;k++) if(InMir(MirView[k],x,y,z) || InMir(MirStep[k],x,y,z)) { want=k+1; break; }
     if(want!=mirSet[playerid])
     {
         MirrorOff(playerid);
