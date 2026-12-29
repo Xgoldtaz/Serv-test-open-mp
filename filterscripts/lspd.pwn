@@ -507,7 +507,7 @@ stock PropsNear(playerid,Float:x,Float:y,Float:z)
             if(left<=0 || nearCount[playerid]>=MAX_NEAR) return 1;
             while(slot<MAX_NEAR && near_[playerid][slot]) slot++;
             if(slot>=MAX_NEAR) return 1;
-            o=CreatePlayerObject(playerid,GameObjects[k],GamePos[k][0],GamePos[k][1],GamePos[k][2],0.0,GamePos[k][4],GamePos[k][3],floor==5 ? 150.0 : 60.0);
+            o=CreatePlayerObject(playerid,GameObjects[k],GamePos[k][0],GamePos[k][1],GamePos[k][2],GameObjects[k]==18637 ? 90.0 : 0.0,GamePos[k][4],GamePos[k][3],floor==5 ? 150.0 : 60.0);
             if(o<=0 || o==INVALID_OBJECT_ID) return 1;
             near_[playerid][slot]=((k+1)<<16)|o;
             nearCount[playerid]++;
