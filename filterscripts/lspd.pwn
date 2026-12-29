@@ -111,10 +111,13 @@ new Text3D:label[FLOORS+CELLS+2];
 new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, liftTarget, liftMoving, topAt, topMoving, ready, entryTimer, liftTimer, topTimer;
 // Miroirs. Le mur est ouvert derriere la glace : on y voit la piece inversee (modele calcule), ses objets
 // inverses et un acteur qui recopie le joueur. Le tout est cree pour celui qui est dans la piece.
-#define TWIN_TIME      70         // rafraichissement du double, en ms
+#define TWIN_TIME      120        // creation et retrait du double, en ms ; il suit ensuite chaque paquet du joueur
 #define TWIN_RANGE     6.0        // distance au miroir a partir de laquelle le double apparait
+#define TWIN_GAP       0.45       // le double reste toujours a cette distance derriere la glace
+#define TWIN_LEAD      40         // avance fixe en ms, ajoutee au ping pour compenser le retard
+#define TWIN_LEAD_MAX  220        // avance totale maximale, en ms
 new mirSet[MAX_PLAYERS], mirRoom[MAX_PLAYERS], mirObj[MAX_PLAYERS][MIR_MAX], mirDoor[MAX_PLAYERS][MIR_DOORS][2], mirHide[MAX_PLAYERS][MIRRORS];
-new twin[MAX_PLAYERS], twinMove[MAX_PLAYERS], twinStill[MAX_PLAYERS], Float:twinPos[MAX_PLAYERS][3], Float:twinAng[MAX_PLAYERS], mirCount, mirTimer;
+new twin[MAX_PLAYERS], twinMove[MAX_PLAYERS], twinWant[MAX_PLAYERS], twinSame[MAX_PLAYERS], twinTick[MAX_PLAYERS], bool:twinAnim[MAX_PLAYERS], Float:twinPos[MAX_PLAYERS][3], Float:twinAng[MAX_PLAYERS], Float:twinSeen[MAX_PLAYERS], mirCount, mirTimer;
 new txtMirror[]="MirrorTick", txtEntry[]="EntryTick", txtLift[]="LiftGo", txtTop[]="TopGo", txtInt[]="i";
 forward EntryTick();
 forward MirrorTick();
@@ -330,11 +333,65 @@ stock MirrorReset(playerid,bool:remove)
     }
     for(new k=0;k<MIRRORS;k++) mirHide[playerid][k]=0;
 }
-// le double : meme peau, position et regard symetriques, marche ou course quand le joueur se deplace
+stock Float:Limit(Float:v,Float:a,Float:b) return (v<a) ? a : ((v>b) ? b : v);
+// Place et angle du double. Le joueur est anticipe d'apres sa vitesse et son ping, car sa position arrive en
+// retard au serveur puis repart vers son ecran. Le resultat ne peut jamais franchir la glace ni les murs.
+stock TwinAim(playerid,k,&Float:x,&Float:y,&Float:z,&Float:a,&Float:speed)
+{
+    new Float:vx,Float:vy,Float:vz,Float:turn, lead=GetPlayerPing(playerid)+TWIN_LEAD, now=GetTickCount(), Float:s;
+    if(lead>TWIN_LEAD_MAX) lead=TWIN_LEAD_MAX;
+    s=float(lead)*0.001;
+    GetPlayerPos(playerid,x,y,z);
+    GetPlayerFacingAngle(playerid,a);
+    GetPlayerVelocity(playerid,vx,vy,vz);
+    vx*=50.0; vy*=50.0; // metres par seconde
+    speed=floatsqroot(vx*vx+vy*vy);
+    x+=vx*s; y+=vy*s;
+    // rotation : meme anticipation, limitee
+    turn=a-twinSeen[playerid];
+    if(turn>180.0) turn-=360.0; else if(turn<-180.0) turn+=360.0;
+    if(now>twinTick[playerid] && now-twinTick[playerid]<200) turn=Limit(turn*float(lead)/float(now-twinTick[playerid]),-35.0,35.0); else turn=0.0;
+    twinSeen[playerid]=a; twinTick[playerid]=now;
+    a+=turn*0.6;
+    Reflect(k,x,y);
+    a=MirAxis[k] ? (180.0-a) : (0.0-a);
+    while(a<0.0) a+=360.0;
+    while(a>=360.0) a-=360.0;
+    // la piece inversee est toujours du cote positif du miroir
+    if(MirAxis[k]) { y=Limit(y,MirPlane[k]+TWIN_GAP,MirBox[k][3]-0.4); x=Limit(x,MirBox[k][0]+0.4,MirBox[k][1]-0.4); }
+    else { x=Limit(x,MirPlane[k]+TWIN_GAP,MirBox[k][1]-0.4); y=Limit(y,MirBox[k][2]+0.4,MirBox[k][3]-0.4); }
+}
+stock TwinFollow(playerid)
+{
+    new Float:x,Float:y,Float:z,Float:a,Float:speed, mode, id=twin[playerid]-1;
+    TwinAim(playerid,mirSet[playerid]-1,x,y,z,a,speed);
+    if(floatabs(x-twinPos[playerid][0])>0.01 || floatabs(y-twinPos[playerid][1])>0.01 || floatabs(z-twinPos[playerid][2])>0.02)
+    {
+        SetActorPos(id,x,y,z);
+        twinPos[playerid][0]=x; twinPos[playerid][1]=y; twinPos[playerid][2]=z;
+    }
+    if(floatabs(a-twinAng[playerid])>1.5) { SetActorFacingAngle(id,a); twinAng[playerid]=a; }
+    // animations du tapis de course : elles restent sur place, contrairement a celles de la marche
+    mode=(speed>6.3) ? 3 : ((speed>3.0) ? 2 : ((speed>0.4) ? 1 : 0));
+    if(mode==twinWant[playerid]) twinSame[playerid]++; else { twinWant[playerid]=mode; twinSame[playerid]=0; }
+    if(mode==twinMove[playerid] || twinSame[playerid]<1) return 1;
+    twinMove[playerid]=mode;
+    if(mode==3) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_sprint",4.1,1,0,0,0,0);
+    else if(mode==2) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_jog",4.1,1,0,0,0,0);
+    else if(mode==1) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_walk",4.1,1,0,0,0,0);
+    else ClearActorAnimations(id);
+    return 1;
+}
+public OnPlayerUpdate(playerid)
+{
+    if(twin[playerid] && mirSet[playerid]) TwinFollow(playerid);
+    return 1;
+}
+// creation et retrait du double
 public MirrorTick()
 {
     if(!mirCount) return 1;
-    new bool:busy[MIRRORS], Float:x, Float:y, Float:z, Float:a, Float:d;
+    new bool:busy[MIRRORS], Float:x, Float:y, Float:z, Float:a, Float:v, Float:d;
     for(new i=0;i<MAX_PLAYERS;i++) if(IsPlayerConnected(i))
     {
         GetPlayerPos(i,x,y,z);
@@ -345,40 +402,20 @@ public MirrorTick()
         if(!mirSet[i] || !IsPlayerConnected(i)) continue;
         new k=mirSet[i]-1;
         GetPlayerPos(i,x,y,z);
-        GetPlayerFacingAngle(i,a);
-        d=floatabs((MirAxis[k]?y:x)-MirPlane[k]);
+        d=MirPlane[k]-(MirAxis[k]?y:x);
         Reflect(k,x,y);
-        a=MirAxis[k] ? (180.0-a) : (0.0-a);
-        if(a<0.0) a+=360.0;
-        if(busy[k] || d>TWIN_RANGE || GetPlayerState(i)!=PLAYER_STATE_ONFOOT || !InMir(MirBox[k],x,y,z)) { TwinOff(i); continue; }
-        if(!twin[i])
-        {
-            new skin=GetPlayerCustomSkin(i);
-            if(skin<=0) skin=GetPlayerSkin(i);
-            new id=CreateActor(skin,x,y,z,a);
-            if(id==INVALID_ACTOR_ID || id<0) continue;
-            SetActorInvulnerable(id,true);
-            twin[i]=id+1; twinMove[i]=0; twinStill[i]=0;
-            twinPos[i][0]=x; twinPos[i][1]=y; twinPos[i][2]=z; twinAng[i]=a;
-            continue;
-        }
-        new Float:step=floatsqroot((x-twinPos[i][0])*(x-twinPos[i][0])+(y-twinPos[i][1])*(y-twinPos[i][1])), mode;
-        if(step>0.012 || floatabs(z-twinPos[i][2])>0.02)
-        {
-            SetActorPos(twin[i]-1,x,y,z);
-            twinPos[i][0]=x; twinPos[i][1]=y; twinPos[i][2]=z;
-            twinStill[i]=0;
-            mode=(step>0.36) ? 2 : ((step>0.03) ? 1 : twinMove[i]);
-        }
-        else mode=(++twinStill[i]>=4) ? 0 : twinMove[i];
-        if(floatabs(a-twinAng[i])>1.0) { SetActorFacingAngle(twin[i]-1,a); twinAng[i]=a; }
-        if(mode!=twinMove[i])
-        {
-            twinMove[i]=mode;
-            if(mode==2) ApplyActorAnimation(twin[i]-1,"PED","RUN_player",4.1,1,0,0,0,0);
-            else if(mode==1) ApplyActorAnimation(twin[i]-1,"PED","WALK_player",4.1,1,0,0,0,0);
-            else ClearActorAnimations(twin[i]-1);
-        }
+        if(busy[k] || d<0.0 || d>TWIN_RANGE || GetPlayerState(i)!=PLAYER_STATE_ONFOOT || !InMir(MirBox[k],x,y,z)) { TwinOff(i); continue; }
+        if(twin[i]) continue;
+        if(!twinAnim[i]) { twinAnim[i]=true; ApplyAnimation(i,"GYMNASIUM","null",0.0,0,0,0,0,0); } // charge les animations chez lui
+        new skin=GetPlayerCustomSkin(i);
+        if(skin<=0) skin=GetPlayerSkin(i);
+        twinSeen[i]=0.0; twinTick[i]=0;
+        TwinAim(i,k,x,y,z,a,v);
+        new id=CreateActor(skin,x,y,z,a);
+        if(id==INVALID_ACTOR_ID || id<0) continue;
+        SetActorInvulnerable(id,true);
+        twin[i]=id+1; twinMove[i]=0; twinWant[i]=0; twinSame[i]=0;
+        twinPos[i][0]=x; twinPos[i][1]=y; twinPos[i][2]=z; twinAng[i]=a;
     }
     return 1;
 }
@@ -591,6 +628,7 @@ public OnPlayerConnect(playerid)
 {
     RemoveLspd(playerid);
     MirrorReset(playerid,false);
+    twinAnim[playerid]=false;
     nearCount[playerid]=0;
     for(new i=0;i<MAX_NEAR;i++) near_[playerid][i]=0;
     return 1;
@@ -598,6 +636,7 @@ public OnPlayerConnect(playerid)
 public OnPlayerDisconnect(playerid,reason)
 {
     MirrorReset(playerid,false);
+    twinAnim[playerid]=false;
     nearCount[playerid]=0;
     for(new i=0;i<MAX_NEAR;i++) near_[playerid][i]=0;
     return 1;
