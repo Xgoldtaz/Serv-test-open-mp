@@ -35,17 +35,18 @@ Le filterscript `lspd` remplace le commissariat de Los Santos par une version ou
 
 | Niveau | Pièces |
 | --- | --- |
-| Toit | Sortie de l’ascenseur, héliport balisé, hélicoptère de police |
+| Toit | Héliport balisé, hélicoptère de police, sortie du second ascenseur dans la façade de la tour |
+| Étage 3 | Sas dans la tour : aquarium, salon, portes verrouillées décoratives, second ascenseur vers le toit |
 | Sous-sol | Hall de l’ascenseur, matériel, local technique, accès direct au parking souterrain |
 | Rez-de-chaussée | Accueil, dépôt de plaintes, 2 salles d’interrogatoire, identification, 11 cellules et poste de garde, fouille, secrétariat, salle de pause, armurerie, vestiaires et douches, briefing, sanitaires |
 | Étage 1 | Plateau d’enquêteurs, brigade criminelle, brigade routière, salle de réunion, laboratoire, scellés, serveurs, centre d’appels, salle des caméras, sport, formation, sanitaires |
 | Étage 2 | Salon et accueil de la direction, commandant, commandant adjoint, secrétariat de direction, conférence, archives, 2 bureaux de lieutenants, service juridique, affaires internes, cafétéria, salle de presse, sanitaires |
 
 - **Portes** : les 50 portes intérieures (67 vantaux) et l’entrée coulissent seules à l’approche et rentrent dans le mur.
-- **Ascenseur** : touche `Y` devant les portes pour l’appeler, puis `Y` dans la cabine pour choisir l’étage.
+- **Ascenseur** : touche `Y` devant les portes pour l’appeler, puis `Y` dans la cabine pour choisir l’étage. L’ascenseur principal va du sous-sol à l’étage 3. Un second ascenseur relie l’étage 3 au toit : `Y` dans la cabine le fait partir.
 - **Cellules** : la grille s’ouvre seule côté couloir. De l’intérieur, la touche `Y` l’ouvre 4 secondes. Tous les joueurs peuvent le faire.
-- **Modèles** : 28 fichiers `lspd_*.dff` et `lspd.txd`, IDs -20000 à -20027. Dialogue 20500.
-- **Mobilier** : 1 377 objets du jeu, créés pour chaque joueur à son étage et autour de lui (300 au maximum en même temps). Avec les 111 objets permanents (bâtiment, portes, ascenseur), le total reste sous la limite de 1000 objets du serveur. Ils sont listés dans `filterscripts/lspd_meubles.inc`. Les meubles sur mesure restants reçoivent des textures du jeu ; mets `TEXTURES_JEU` à 0 dans `lspd.pwn` pour les désactiver.
+- **Modèles** : 29 fichiers `lspd_*.dff` et `lspd.txd`, IDs -20000 à -20028. Dialogue 20500.
+- **Mobilier** : 1 403 objets du jeu, créés pour chaque joueur à son étage et autour de lui (300 au maximum en même temps). Avec les 129 objets permanents (bâtiment, portes, ascenseur), le total reste sous la limite de 1000 objets du serveur. Ils sont listés dans `filterscripts/lspd_meubles.inc`. Les meubles sur mesure restants reçoivent des textures du jeu ; mets `TEXTURES_JEU` à 0 dans `lspd.pwn` pour les désactiver.
 - **Véhicules** : 16 véhicules de police et de fourrière au parking, et un hélicoptère de police sur le toit. Mets `VEHICULES` à 0 dans `lspd.pwn` et recompile pour les enlever.
 - **Objets retirés** : 3976, 3975, 4064, 4063, les deux portes fixes 1536 de l’entrée, et le parking 4032, 4232 et 4228.
 - **Intérieurs GTA** : le script appelle `DisableInteriorEnterExits()`, car le cône jaune d’origine se trouve juste devant la porte. Les entrées d’intérieur par défaut sont donc coupées sur toute la carte.

@@ -133,15 +133,16 @@ Vérifie aussi la sauvegarde des placements après redémarrage.
 
 Commissariat LSPD
 -----------------
-Fichiers : filterscripts/lspd.amx, models/lspd_*.dff (28) et models/lspd.txd.
-IDs -20000 a -20027, dialogue 20500. Balade le charge au demarrage. Avec un
+Fichiers : filterscripts/lspd.amx, models/lspd_*.dff (29) et models/lspd.txd.
+IDs -20000 a -20028, dialogue 20500. Balade le charge au demarrage. Avec un
 autre gamemode, configurer.py l'ajoute a pawn.side_scripts.
 Retire l'ancien script lspd_open : il utilise le meme ID -20000.
 /lspd : aller devant le batiment. Touche Y : ascenseur.
 Les portes et les cellules sont automatiques (Y pour sortir d'une cellule).
 Le script coupe les entrees d'interieur par defaut de GTA sur toute la carte.
-L'ascenseur dessert le sous-sol (parking), le rez-de-chaussee, deux etages et le toit.
-Le script utilise 111 objets permanents, plus 300 meubles au maximum par joueur
+L'ascenseur dessert le sous-sol (parking), le rez-de-chaussee, deux etages et l'etage 3 (sas).
+Un second ascenseur relie l'etage 3 au toit.
+Le script utilise 129 objets permanents, plus 300 meubles au maximum par joueur
 (limite du serveur : 1000). Il cree aussi 17 vehicules (VEHICULES a 0 pour
 les enlever).
 Pour recompiler lspd.pwn, garde lspd_meubles.inc dans le meme dossier.
