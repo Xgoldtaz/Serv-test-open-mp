@@ -3,7 +3,7 @@
 // Commissariat de Los Santos amenage : portes automatiques, ascenseur, cellules.
 // Placer les fichiers lspd*.dff et lspd.txd dans le dossier models/.
 
-#define FIRST_LSPD     (-20000)   // 29 numeros decroissants, jusqu'a -20028
+#define FIRST_LSPD     (-20000)   // 31 numeros decroissants, jusqu'a -20030
 #define BASE_SOLID     19059
 #define BASE_GLASS     19605
 #define DIALOG_LIFT    20500
@@ -11,7 +11,7 @@
 #define INFO           0xBCE7FFFF
 
 #define TEXTURES_JEU   1          // textures de GTA sur les meubles sur mesure (0 = textures du pack)
-#define FILES          29
+#define FILES          31
 #define BODY           17
 #define MODEL_CAR      17
 #define MODEL_LANDING  18
@@ -21,6 +21,8 @@
 #define MODEL_LEAF     22         // puis bois, metal, metal large, double, petit double
 #define MODEL_ROOF     27
 #define MODEL_SAS      28
+#define MODEL_YARD     30
+#define MODEL_GLOW     29         // lumiere volumetrique de l'abri du toit (visible la nuit)
 #define VEHICULES      1          // voitures de police et fourriere du parking (0 = aucune)
 #define DOOR_RANGE     2.0
 #define MAX_NEAR       300        // meubles charges en meme temps pour un joueur
@@ -35,7 +37,8 @@
 #define DOOR_Z         15.20
 #define SHAFT_X        1573.08
 // Etage 3 : sas dans la tour. L'ascenseur principal ne peut pas traverser le toit : la cabine monte
-// porte fermee, puis ses passagers passent dans une cabine identique qui finit la montee dans la tour.
+// porte fermee, puis ses passagers passent dans une cabine identique, fixe, du sas.
+// Le second ascenseur a deux cabines fixes (sas et toit) : aucun mouvement, donc aucune collision.
 #define SAS_Z          31.0
 #define ROOF_Z         27.4
 #define SAS_X          1569.90    // cabine principale cote sas
@@ -44,7 +47,7 @@
 #define TOP_X          1564.90    // second ascenseur : sas (SAS_TOP_Y) vers toit (ROOF_Y)
 #define SAS_TOP_Y      (-1669.20)
 #define ROOF_Y         (-1682.50)
-#define HOP            1.10       // course visible avant et apres le changement de cabine
+#define TOP_TIME       2200       // duree du trajet sas - toit, portes fermees
 #define FISH           10
 
 new const Files[FILES][] =
@@ -53,7 +56,7 @@ new const Files[FILES][] =
     "lspd_n0.dff","lspd_n1.dff","lspd_n2.dff","lspd_n3.dff",
     "lspd_m0a.dff","lspd_m0b.dff","lspd_m1a.dff","lspd_m1b.dff","lspd_m2a.dff","lspd_m2b.dff","lspd_m3a.dff","lspd_m3b.dff",
     "lspd_cabine.dff","lspd_palier.dff","lspd_porte.dff","lspd_portev.dff","lspd_grille.dff",
-    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff","lspd_toit.dff","lspd_sas.dff"
+    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff","lspd_toit.dff","lspd_sas.dff","lspd_lueur.dff","lspd_parvis.dff"
 };
 new Txd[] = "lspd.txd";
 new const Float:Fixed[BODY][4] =    // x, y, z, distance d'affichage
@@ -93,7 +96,7 @@ new const Float:Cell[CELLS][2] =
     {1552.1800,-1706.9400},
     {1554.8800,-1706.9400}
 };
-new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, twin, topDoor[2][2], topCab[2], roof, sas, fish[FISH], cell[CELLS];
+new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, twin, glow, yard, outside[sizeof OutObjects], topDoor[2][2], topCab[2], roof, sas, fish[FISH], fishDir[FISH], Float:fishY[FISH], Float:fishZ[FISH], cell[CELLS];
 new doorLeaf[sizeof Doors][2], bool:doorOpen[sizeof Doors];
 new near_[MAX_PLAYERS][MAX_NEAR]; // meuble+1 dans les 16 bits hauts, objet joueur dans les 16 bits bas
 new nearCount[MAX_PLAYERS], nearTurn;
@@ -180,7 +183,7 @@ stock MoveTopDoor(end,open)
 {
     for(new i=0;i<2;i++) MoveObject(topDoor[end][i],TOP_X+(i?1.0:-1.0)*(open?0.88:0.30),(end?ROOF_Y:SAS_TOP_Y)-1.22,end?ROOF_Z:SAS_Z,0.9);
 }
-// passagers d'une cabine arretee vers sa jumelle (meme place dans la cabine)
+// passagers d'une cabine arretee vers sa jumelle : meme place, pieds poses sur le plancher
 stock HopPlayers(Float:x,Float:y,Float:z,Float:tx,Float:ty,Float:tz,Float:rx,Float:ry)
 {
     new Float:a,Float:b,Float:c;
@@ -188,10 +191,13 @@ stock HopPlayers(Float:x,Float:y,Float:z,Float:tx,Float:ty,Float:tz,Float:rx,Flo
     {
         if(!IsPlayerConnected(i)) continue;
         GetPlayerPos(i,a,b,c);
-        if(floatabs(a-x)>rx || floatabs(b-y)>ry || c<z-0.6 || c>z+2.4) continue;
-        a+=tx-x; b+=ty-y; c+=tz-z+0.05;
-        SetPlayerPos(i,a,b,c);
-        PropsNear(i,a,b,c);
+        a-=x; b-=y;
+        if(floatabs(a)>rx || floatabs(b)>ry || c<z-0.8 || c>z+2.6) continue;
+        // a l'ecart des parois
+        if(a>rx-0.55) a=rx-0.55; else if(a<0.55-rx) a=0.55-rx;
+        if(b>ry-0.55) b=ry-0.55; else if(b<0.55-ry) b=0.55-ry;
+        SetPlayerPos(i,tx+a,ty+b,tz+1.02);
+        PropsNear(i,tx+a,ty+b,tz+1.02);
     }
 }
 stock CallLift(target)
@@ -204,20 +210,25 @@ stock CallLift(target)
     liftTimer=SetTimerEx(txtLift,900,false,txtInt,0);
     return 1;
 }
-// 0 : depart, 1 : trajet apres changement de cabine
+// 0 : depart, 1 : changement de cabine, 2 : suite du trajet
 public LiftGo(stage)
 {
     liftTimer=0;
     if(!stage)
     {
-        if(liftFloor==4) { liftMoving=2; MoveObject(twin,SAS_X,SAS_Y,SAS_Z-HOP,2.2); }
-        else if(liftTarget==4) { liftMoving=2; MoveObject(cabin,LIFT_X,LIFT_Y,TRANSIT_Z,2.2); }
+        liftMoving=2;
+        if(liftFloor==4) liftTimer=SetTimerEx(txtLift,700,false,txtInt,1);
+        else if(liftTarget==4) MoveObject(cabin,LIFT_X,LIFT_Y,TRANSIT_Z,2.2);
         else { liftMoving=3; MoveObject(cabin,LIFT_X,LIFT_Y,FloorZ[liftTarget],2.2); }
-        return 1;
     }
-    liftMoving=3;
-    if(liftTarget==4) MoveObject(twin,SAS_X,SAS_Y,SAS_Z,2.2);
-    else MoveObject(cabin,LIFT_X,LIFT_Y,FloorZ[liftTarget],2.2);
+    else if(stage==1)
+    {
+        if(liftFloor==4) HopPlayers(SAS_X,SAS_Y,SAS_Z,LIFT_X,LIFT_Y,TRANSIT_Z,1.10,1.18);
+        else HopPlayers(LIFT_X,LIFT_Y,TRANSIT_Z,SAS_X,SAS_Y,SAS_Z,1.10,1.18);
+        liftTimer=SetTimerEx(txtLift,700,false,txtInt,2);
+    }
+    else if(liftTarget==4) { liftMoving=0; liftFloor=4; MoveLanding(4,1); }
+    else { liftMoving=3; MoveObject(cabin,LIFT_X,LIFT_Y,FloorZ[liftTarget],2.2); }
     return 1;
 }
 stock CallTop(end)
@@ -232,50 +243,37 @@ stock CallTop(end)
 public TopGo(stage)
 {
     topTimer=0;
-    topMoving=stage+2;
-    // topAt = 0 : on monte du sas vers le toit ; 1 : on redescend
-    if(!stage) MoveObject(topCab[topAt],TOP_X,topAt?ROOF_Y:SAS_TOP_Y,topAt?(ROOF_Z-HOP):(SAS_Z+HOP),2.2);
-    else MoveObject(topCab[1-topAt],TOP_X,topAt?SAS_TOP_Y:ROOF_Y,topAt?SAS_Z:ROOF_Z,2.2);
+    if(!stage) topTimer=SetTimerEx(txtTop,TOP_TIME,false,txtInt,1);
+    else if(stage==1)
+    {
+        if(topAt) HopPlayers(TOP_X,ROOF_Y,ROOF_Z,TOP_X,SAS_TOP_Y,SAS_Z,1.18,1.10);
+        else HopPlayers(TOP_X,SAS_TOP_Y,SAS_Z,TOP_X,ROOF_Y,ROOF_Z,1.18,1.10);
+        topTimer=SetTimerEx(txtTop,700,false,txtInt,2);
+    }
+    else { topMoving=0; topAt=1-topAt; MoveTopDoor(topAt,1); }
     return 1;
 }
-stock SwimFish(k)
+// va-et-vient dans la partie centrale du bac ; la position est recalee a chaque demi-tour
+stock SwimFish(k,first)
 {
-    new Float:x,Float:y,Float:z,Float:v=0.22+0.03*float(random(9));
-    GetObjectPos(fish[k],x,y,z);
-    new Float:t=(y>-1677.1) ? (-1677.1-0.6-0.1*float(random(13))) : (-1677.1+0.6+0.1*float(random(13)));
-    SetObjectRot(fish[k],0.0,0.0,t>y ? 0.0 : 180.0);
-    MoveObject(fish[k],x,t,31.0+1.15+0.1*float(random(11)),v);
+    new Float:x=1559.05+0.035*float(k), Float:t=0.8+0.05*float(random(11));
+    if(first) fishY[k]=-1677.1+0.24*float(k-5), fishZ[k]=32.30+0.06*float((k*7)%10), fishDir[k]=k&1;
+    SetObjectPos(fish[k],x,fishY[k],fishZ[k]);
+    fishDir[k]=1-fishDir[k];
+    SetObjectRot(fish[k],0.0,0.0,fishDir[k] ? 0.0 : 180.0);
+    fishY[k]=-1677.1+(fishDir[k] ? t : -t);
+    fishZ[k]=32.25+0.05*float(random(14));
+    MoveObject(fish[k],x,fishY[k],fishZ[k],0.14+0.02*float(random(9)));
 }
 public OnObjectMoved(objectid)
 {
     if(!ready) return 1;
-    if(liftMoving==2 && objectid==(liftFloor==4?twin:cabin))
+    if(objectid==cabin)
     {
-        if(liftFloor==4) HopPlayers(SAS_X,SAS_Y,SAS_Z-HOP,LIFT_X,LIFT_Y,TRANSIT_Z,1.10,1.18);
-        else HopPlayers(LIFT_X,LIFT_Y,TRANSIT_Z,SAS_X,SAS_Y,SAS_Z-HOP,1.10,1.18);
-        liftTimer=SetTimerEx(txtLift,350,false,txtInt,1);
-        liftMoving=4;
+        if(liftMoving==2) liftTimer=SetTimerEx(txtLift,500,false,txtInt,1); // le temps que tout le monde soit pose
+        else if(liftMoving==3) { liftMoving=0; liftFloor=liftTarget; MoveLanding(liftFloor,1); }
     }
-    else if(liftMoving==3 && objectid==(liftTarget==4?twin:cabin))
-    {
-        liftMoving=0;
-        liftFloor=liftTarget;
-        MoveLanding(liftFloor,1);
-    }
-    else if(topMoving==2 && objectid==topCab[topAt])
-    {
-        if(topAt) HopPlayers(TOP_X,ROOF_Y,ROOF_Z-HOP,TOP_X,SAS_TOP_Y,SAS_Z+HOP,1.18,1.10);
-        else HopPlayers(TOP_X,SAS_TOP_Y,SAS_Z+HOP,TOP_X,ROOF_Y,ROOF_Z-HOP,1.18,1.10);
-        topTimer=SetTimerEx(txtTop,350,false,txtInt,1);
-        topMoving=4;
-    }
-    else if(topMoving==3 && objectid==topCab[1-topAt])
-    {
-        topMoving=0;
-        topAt=1-topAt;
-        MoveTopDoor(topAt,1);
-    }
-    else for(new k=0;k<FISH;k++) if(objectid==fish[k]) { SwimFish(k); break; }
+    else for(new k=0;k<FISH;k++) if(objectid==fish[k]) { SwimFish(k,0); break; }
     return 1;
 }
 // Mobilier : cree pour chaque joueur, a son niveau et autour de lui seulement.
@@ -374,7 +372,7 @@ public EntryTick()
 public OnFilterScriptInit()
 {
     DisableInteriorEnterExits(); // sinon le cone jaune de GTA teleporte devant la porte
-    for(new i=0;i<FILES;i++) AddSimpleModel(-1,(i==3 || i==MODEL_PANE)?BASE_GLASS:BASE_SOLID,FIRST_LSPD-i,Files[i],Txd);
+    for(new i=0;i<FILES;i++) AddSimpleModel(-1,(i==3 || i==MODEL_PANE || i==MODEL_GLOW)?BASE_GLASS:BASE_SOLID,FIRST_LSPD-i,Files[i],Txd);
     for(new i=0;i<BODY;i++) body[i]=CreateObject(FIRST_LSPD-i,Fixed[i][0],Fixed[i][1],Fixed[i][2],0.0,0.0,0.0,Fixed[i][3]);
     for(new i=0;i<2;i++)
     {
@@ -384,9 +382,9 @@ public OnFilterScriptInit()
     }
     cabin=CreateObject(FIRST_LSPD-MODEL_CAR,LIFT_X,LIFT_Y,FloorZ[0],0.0,0.0,0.0,150.0);
     sas=CreateObject(FIRST_LSPD-MODEL_SAS,1564.0,-1677.0,SAS_Z,0.0,0.0,0.0,60.0);
-    twin=CreateObject(FIRST_LSPD-MODEL_CAR,SAS_X,SAS_Y,SAS_Z-HOP,0.0,0.0,0.0,60.0);
+    twin=CreateObject(FIRST_LSPD-MODEL_CAR,SAS_X,SAS_Y,SAS_Z,0.0,0.0,0.0,60.0);
     topCab[0]=CreateObject(FIRST_LSPD-MODEL_CAR,TOP_X,SAS_TOP_Y,SAS_Z,0.0,0.0,90.0,60.0);
-    topCab[1]=CreateObject(FIRST_LSPD-MODEL_CAR,TOP_X,ROOF_Y,ROOF_Z-HOP,0.0,0.0,90.0,60.0);
+    topCab[1]=CreateObject(FIRST_LSPD-MODEL_CAR,TOP_X,ROOF_Y,ROOF_Z,0.0,0.0,90.0,60.0);
     for(new e=0;e<2;e++)
     {
         for(new i=0;i<2;i++) topDoor[e][i]=CreateObject(FIRST_LSPD-MODEL_LANDING,TOP_X+(i?1.0:-1.0)*(e?0.30:0.88),(e?ROOF_Y:SAS_TOP_Y)-1.22,e?ROOF_Z:SAS_Z,0.0,0.0,90.0,e?150.0:60.0);
@@ -394,9 +392,12 @@ public OnFilterScriptInit()
     }
     for(new k=0;k<FISH;k++)
     {
-        fish[k]=CreateObject(k%3==0 ? 1599 : (k%3==1 ? 1600 : 1604),1558.98+0.063*float(k),-1677.1+0.35*float(k-5),31.0+1.2+0.12*float((k*7)%10),0.0,0.0,0.0,25.0);
-        SwimFish(k);
+        fish[k]=CreateObject(k%3==0 ? 1599 : (k%3==1 ? 1600 : 1604),1559.05+0.035*float(k),-1677.1,32.5,0.0,0.0,0.0,25.0);
+        SwimFish(k,1);
     }
+    glow=CreateObject(FIRST_LSPD-MODEL_GLOW,TOP_X,-1684.6,ROOF_Z,0.0,0.0,0.0,250.0);
+    yard=CreateObject(FIRST_LSPD-MODEL_YARD,1555.0,-1650.0,12.4,0.0,0.0,0.0,300.0);
+    for(new i=0;i<sizeof OutObjects;i++) outside[i]=CreateObject(OutObjects[i],OutPos[i][0],OutPos[i][1],OutPos[i][2],0.0,0.0,OutPos[i][3],180.0);
     roof=CreateObject(FIRST_LSPD-MODEL_ROOF,1568.0,-1685.0,27.4,0.0,0.0,0.0,300.0);
     for(new f=0;f<FLOORS;f++)
     {
@@ -451,6 +452,9 @@ public OnFilterScriptExit()
     DestroyObject(cabin);
     DestroyObject(roof);
     DestroyObject(sas);
+    DestroyObject(glow);
+    DestroyObject(yard);
+    for(new i=0;i<sizeof OutObjects;i++) DestroyObject(outside[i]);
     DestroyObject(twin);
     for(new e=0;e<2;e++) { DestroyObject(topCab[e]); for(new i=0;i<2;i++) DestroyObject(topDoor[e][i]); }
     for(new k=0;k<FISH;k++) DestroyObject(fish[k]);

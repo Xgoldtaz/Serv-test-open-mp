@@ -25,7 +25,7 @@ sol = "bonhomme perenoel traineau renne grandsapin sapinled cadeaux cadeauled bo
 files = [models / (name + end) for name in names for end in (".dff", "_g.dff")]
 files += [models / f"{name}_{g}.dff" for name in names for g in range(8 if name in ("aurore", "astrale", "polaire", "royale", "boreale", "filante", "voute30", "marche", "voute10", "voute20", "chalet", "vinchaud", "bijoux", "crepes", "bougies", "jouets", "fromages") else 7)]
 files += [models / "noel.txd", models / "chalet.txd", models / "decos.txd", *(models / f"{name}{end}.dff" for name in sol for end in ("", "_g", "_0", "_1", "_2", "_3")), *(models / f"{name}_d.dff" for name in names[17:]), root / "filterscripts/noel.amx"]
-lspd = "ext fen cour vitres park n0 n1 n2 n3 m0a m0b m1a m1b m2a m2b m3a m3b cabine palier porte portev grille p1 p2 p3 p4 p5 toit sas".split()
+lspd = "ext fen cour vitres park n0 n1 n2 n3 m0a m0b m1a m1b m2a m2b m3a m3b cabine palier porte portev grille p1 p2 p3 p4 p5 toit sas lueur parvis".split()
 files += [*(models / f"lspd_{name}.dff" for name in lspd), models / "lspd.txd", root / "filterscripts/lspd.amx"]
 if not args.garder_gamemode:
     files.append(root / "gamemodes/balade.amx")
