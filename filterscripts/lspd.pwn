@@ -3,7 +3,7 @@
 // Commissariat de Los Santos amenage : portes automatiques, ascenseur, cellules.
 // Placer les fichiers lspd*.dff et lspd.txd dans le dossier models/.
 
-#define FIRST_LSPD     (-20000)   // 27 numeros decroissants, jusqu'a -20026
+#define FIRST_LSPD     (-20000)   // 28 numeros decroissants, jusqu'a -20027
 #define BASE_SOLID     19059
 #define BASE_GLASS     19605
 #define DIALOG_LIFT    20500
@@ -11,7 +11,7 @@
 #define INFO           0xBCE7FFFF
 
 #define TEXTURES_JEU   1          // textures de GTA sur les meubles sur mesure (0 = textures du pack)
-#define FILES          27
+#define FILES          28
 #define BODY           17
 #define MODEL_CAR      17
 #define MODEL_LANDING  18
@@ -19,13 +19,14 @@
 #define MODEL_PANE     20
 #define MODEL_CELL     21
 #define MODEL_LEAF     22         // puis bois, metal, metal large, double, petit double
+#define MODEL_ROOF     27
 #define VEHICULES      1          // voitures de police et fourriere du parking (0 = aucune)
 #define DOOR_RANGE     2.0
 #define MAX_NEAR       300        // meubles charges en meme temps pour un joueur
 #define NEAR_STEP      40         // meubles crees par passage
 #define NEAR_IN        24.0       // rayon de chargement dans les etages
-#define NEAR_PARK      42.0       // rayon de chargement au parking
-#define FLOORS         4          // 0 rez-de-chaussee, 1 et 2 etages, 3 sous-sol
+#define NEAR_PARK      42.0       // rayon de chargement au parking et sur le toit
+#define FLOORS         5          // 0 rez-de-chaussee, 1 et 2 etages, 3 sous-sol, 4 toit
 #define CELLS          11
 #define LIFT_X         1574.30
 #define LIFT_Y         (-1675.60)
@@ -39,7 +40,7 @@ new const Files[FILES][] =
     "lspd_n0.dff","lspd_n1.dff","lspd_n2.dff","lspd_n3.dff",
     "lspd_m0a.dff","lspd_m0b.dff","lspd_m1a.dff","lspd_m1b.dff","lspd_m2a.dff","lspd_m2b.dff","lspd_m3a.dff","lspd_m3b.dff",
     "lspd_cabine.dff","lspd_palier.dff","lspd_porte.dff","lspd_portev.dff","lspd_grille.dff",
-    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff"
+    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff","lspd_toit.dff"
 };
 new Txd[] = "lspd.txd";
 new const Float:Fixed[BODY][4] =    // x, y, z, distance d'affichage
@@ -62,8 +63,8 @@ new const Float:Fixed[BODY][4] =    // x, y, z, distance d'affichage
     {1565.0000,-1675.7500,5.2000,120.0},
     {1565.0000,-1675.7500,5.2000,120.0}
 };
-new const Float:FloorZ[FLOORS] = {15.2,18.3,22.4,5.2};
-new const LiftMenu[FLOORS] = {2,1,0,3};
+new const Float:FloorZ[FLOORS] = {15.2,18.3,22.4,5.2,27.4};
+new const LiftMenu[FLOORS] = {4,2,1,0,3};
 #include "lspd_meubles.inc"
 new const Float:Cell[CELLS][2] =
 {
@@ -79,7 +80,7 @@ new const Float:Cell[CELLS][2] =
     {1552.1800,-1706.9400},
     {1554.8800,-1706.9400}
 };
-new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, cell[CELLS];
+new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, roof, cell[CELLS];
 new doorLeaf[sizeof Doors][2], bool:doorOpen[sizeof Doors];
 new near_[MAX_PLAYERS][MAX_NEAR]; // meuble+1 dans les 16 bits hauts, objet joueur dans les 16 bits bas
 new nearCount[MAX_PLAYERS], nearTurn;
@@ -179,8 +180,8 @@ public OnObjectMoved(objectid)
 // Le client et le serveur plafonnent a 1000 objets : tout charger d'un coup fait planter le jeu.
 stock PropFloor(Float:x,Float:y,Float:z)
 {
-    if(x<1505.0 || x>1630.0 || y<-1740.0 || y>-1615.0 || z>32.0 || z<2.0) return -1;
-    return z<12.4 ? 3 : (z<18.2 ? 0 : (z<22.2 ? 1 : 2));
+    if(x<1505.0 || x>1630.0 || y<-1740.0 || y>-1615.0 || z>70.0 || z<2.0) return -1;
+    return z<12.4 ? 3 : (z<18.2 ? 0 : (z<22.2 ? 1 : (z<26.6 ? 2 : 4)));
 }
 stock PropsClear(playerid)
 {
@@ -197,7 +198,7 @@ stock PropsNear(playerid,Float:x,Float:y,Float:z)
     new floor=PropFloor(x,y,z);
     if(floor<0) { if(nearCount[playerid]) PropsClear(playerid); return 1; }
     new bool:have[MAX_FLOOR], first=FloorStart[floor], last=FloorStart[floor+1], k, o, slot, left=NEAR_STEP;
-    new Float:range=(floor==3)?NEAR_PARK:NEAR_IN, Float:far=(range+5.0)*(range+5.0), Float:a, Float:b, Float:lim;
+    new Float:range=(floor>=3)?NEAR_PARK:NEAR_IN, Float:far=(range+5.0)*(range+5.0), Float:a, Float:b, Float:lim;
     for(new s=0;s<MAX_NEAR;s++) if(near_[playerid][s])
     {
         k=(near_[playerid][s]>>>16)-1;
@@ -222,7 +223,7 @@ stock PropsNear(playerid,Float:x,Float:y,Float:z)
             if(left<=0 || nearCount[playerid]>=MAX_NEAR) return 1;
             while(slot<MAX_NEAR && near_[playerid][slot]) slot++;
             if(slot>=MAX_NEAR) return 1;
-            o=CreatePlayerObject(playerid,GameObjects[k],GamePos[k][0],GamePos[k][1],GamePos[k][2],0.0,GamePos[k][4],GamePos[k][3],60.0);
+            o=CreatePlayerObject(playerid,GameObjects[k],GamePos[k][0],GamePos[k][1],GamePos[k][2],0.0,GamePos[k][4],GamePos[k][3],floor==4 ? 150.0 : 60.0);
             if(o<=0 || o==INVALID_OBJECT_ID) return 1;
             near_[playerid][slot]=((k+1)<<16)|o;
             nearCount[playerid]++;
@@ -280,6 +281,7 @@ public OnFilterScriptInit()
         pane[i]=CreateObject(FIRST_LSPD-MODEL_PANE,DOOR_X,y,DOOR_Z,0.0,0.0,i?180.0:0.0,200.0);
     }
     cabin=CreateObject(FIRST_LSPD-MODEL_CAR,LIFT_X,LIFT_Y,FloorZ[0],0.0,0.0,0.0,150.0);
+    roof=CreateObject(FIRST_LSPD-MODEL_ROOF,1568.0,-1685.0,27.4,0.0,0.0,0.0,300.0);
     for(new f=0;f<FLOORS;f++)
     {
         for(new i=0;i<2;i++) landing[f][i]=CreateObject(FIRST_LSPD-MODEL_LANDING,SHAFT_X,LIFT_Y+(i?1.0:-1.0)*(f?0.30:0.88),FloorZ[f],0.0,0.0,0.0,150.0);
@@ -325,6 +327,7 @@ public OnFilterScriptExit()
     for(new i=0;i<2;i++) { DestroyObject(leaf[i]); DestroyObject(pane[i]); }
     for(new f=0;f<FLOORS;f++) for(new i=0;i<2;i++) DestroyObject(landing[f][i]);
     DestroyObject(cabin);
+    DestroyObject(roof);
     for(new d=0;d<sizeof Doors;d++) for(new i=0;i<=Doors[d][3];i++) DestroyObject(doorLeaf[d][i]);
 #if VEHICULES
     for(new i=0;i<sizeof Cars;i++) if(parked[i]) DestroyVehicle(parked[i]);
@@ -356,7 +359,7 @@ public OnPlayerKeyStateChange(playerid,newkeys,oldkeys)
     if(x>1573.15 && x<1575.6 && y>-1676.9 && y<-1674.3 && z>cz-0.3 && z<cz+2.2)
     {
         if(liftMoving) return SendClientMessage(playerid,INFO,"Ascenseur en mouvement.");
-        ShowPlayerDialog(playerid,DIALOG_LIFT,DIALOG_STYLE_LIST,"Ascenseur","Etage 2 : direction, conference, cafeteria\nEtage 1 : brigades, cameras, laboratoire\nRez-de-chaussee : accueil, cellules, armurerie\nSous-sol : parking, materiel","Valider","Fermer");
+        ShowPlayerDialog(playerid,DIALOG_LIFT,DIALOG_STYLE_LIST,"Ascenseur","Toit : heliport\nEtage 2 : direction, conference, cafeteria\nEtage 1 : brigades, cameras, laboratoire\nRez-de-chaussee : accueil, cellules, armurerie\nSous-sol : parking, materiel","Valider","Fermer");
         return 1;
     }
     for(new f=0;f<FLOORS;f++) if(IsPlayerInRangeOfPoint(playerid,1.8,1572.3,LIFT_Y,FloorZ[f]+1.0))
