@@ -61,7 +61,7 @@ Le filterscript `lspd` remplace le commissariat de Los Santos par une version ou
 - **Modèles** : 31 fichiers `lspd_*.dff` et `lspd.txd`, IDs -20000 à -20030. Dialogue 20500.
 - **Mobilier** : 1 400 objets du jeu, créés pour chaque joueur à son étage et autour de lui (300 au maximum en même temps). Avec les 194 objets permanents (bâtiment, portes, ascenseurs, mobilier extérieur), le total reste sous la limite de 1000 objets du serveur. Ils sont listés dans `filterscripts/lspd_meubles.inc`. Les meubles sur mesure restants reçoivent des textures du jeu ; mets `TEXTURES_JEU` à 0 dans `lspd.pwn` pour les désactiver.
 - **Véhicules** : 26 véhicules (parking souterrain, fourrière, devant l’entrée et cour nord) et un hélicoptère de police sur le toit. Mets `VEHICULES` à 0 dans `lspd.pwn` et recompile pour les enlever.
-- **Extérieur** : parvis avec blason, bancs, murets gravés, drapeaux, deux places devant l’entrée et 17 places dans la cour nord.
+- **Extérieur** : parvis pavé, bancs, murets gravés, drapeaux, deux places devant l’entrée et 17 places dans la cour nord.
 - **Objets retirés** : 3976, 3975, 4064, 4063, les deux portes fixes 1536 de l’entrée, et le parking 4032, 4232 et 4228.
 - **Intérieurs GTA** : le script appelle `DisableInteriorEnterExits()`, car le cône jaune d’origine se trouve juste devant la porte. Les entrées d’intérieur par défaut sont donc coupées sur toute la carte.
 - Ne charge pas `lspd_open` en même temps : il utilise aussi l’ID -20000. `configurer.py` le retire de la configuration.

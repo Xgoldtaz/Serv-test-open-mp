@@ -36,14 +36,15 @@
 #define DOOR_X         1555.95
 #define DOOR_Z         15.20
 #define SHAFT_X        1573.08
-// Etage 3 : sas dans la tour. L'ascenseur principal ne peut pas traverser le toit : la cabine monte
-// porte fermee, puis ses passagers passent dans une cabine identique, fixe, du sas.
+// Etage 3 : sas dans la tour. L'ascenseur principal ne peut pas traverser le toit : portes fermees,
+// ses passagers passent directement de la cabine a l'arret a une cabine identique, fixe, du sas.
+// Personne n'est jamais deplace pendant que la cabine bouge.
 // Le second ascenseur a deux cabines fixes (sas et toit) : aucun mouvement, donc aucune collision.
 #define SAS_Z          31.0
 #define ROOF_Z         27.4
 #define SAS_X          1569.90    // cabine principale cote sas
 #define SAS_Y          (-1677.60)
-#define TRANSIT_Z      23.50
+#define LIFT_TIME      2200       // duree du trajet vers l'etage 3, cabine a l'arret
 #define TOP_X          1564.90    // second ascenseur : sas (SAS_TOP_Y) vers toit (ROOF_Y)
 #define SAS_TOP_Y      (-1669.20)
 #define ROOF_Y         (-1682.50)
@@ -104,7 +105,7 @@ new nearCount[MAX_PLAYERS], nearTurn;
 new parked[sizeof Cars];
 #endif
 new Text3D:label[FLOORS+CELLS+2];
-new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, liftTarget, liftMoving, topAt, topMoving, ready, entryTimer, liftTimer, topTimer;
+new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, cabFloor, liftTarget, liftMoving, topAt, topMoving, ready, entryTimer, liftTimer, topTimer;
 new txtEntry[]="EntryTick", txtLift[]="LiftGo", txtTop[]="TopGo", txtInt[]="i";
 forward EntryTick();
 forward LiftGo(stage);
@@ -210,25 +211,23 @@ stock CallLift(target)
     liftTimer=SetTimerEx(txtLift,900,false,txtInt,0);
     return 1;
 }
-// 0 : depart, 1 : changement de cabine, 2 : suite du trajet
+// 0 : depart, 1 : changement de cabine (tout est immobile), 2 : ouverture
 public LiftGo(stage)
 {
     liftTimer=0;
     if(!stage)
     {
-        liftMoving=2;
-        if(liftFloor==4) liftTimer=SetTimerEx(txtLift,700,false,txtInt,1);
-        else if(liftTarget==4) MoveObject(cabin,LIFT_X,LIFT_Y,TRANSIT_Z,2.2);
-        else { liftMoving=3; MoveObject(cabin,LIFT_X,LIFT_Y,FloorZ[liftTarget],2.2); }
+        // vers le sas : la cabine reste a son etage. Depuis le sas : elle rejoint d'abord l'etage demande, vide.
+        if(liftTarget==4 || (liftFloor==4 && cabFloor==liftTarget)) { liftMoving=2; liftTimer=SetTimerEx(txtLift,LIFT_TIME,false,txtInt,1); }
+        else { liftMoving=(liftFloor==4) ? 2 : 3; MoveObject(cabin,LIFT_X,LIFT_Y,FloorZ[liftTarget],(liftFloor==4) ? 5.0 : 2.2); }
     }
     else if(stage==1)
     {
-        if(liftFloor==4) HopPlayers(SAS_X,SAS_Y,SAS_Z,LIFT_X,LIFT_Y,TRANSIT_Z,1.10,1.18);
-        else HopPlayers(LIFT_X,LIFT_Y,TRANSIT_Z,SAS_X,SAS_Y,SAS_Z,1.10,1.18);
+        if(liftFloor==4) HopPlayers(SAS_X,SAS_Y,SAS_Z,LIFT_X,LIFT_Y,FloorZ[liftTarget],1.10,1.18);
+        else HopPlayers(LIFT_X,LIFT_Y,FloorZ[cabFloor],SAS_X,SAS_Y,SAS_Z,1.10,1.18);
         liftTimer=SetTimerEx(txtLift,700,false,txtInt,2);
     }
-    else if(liftTarget==4) { liftMoving=0; liftFloor=4; MoveLanding(4,1); }
-    else { liftMoving=3; MoveObject(cabin,LIFT_X,LIFT_Y,FloorZ[liftTarget],2.2); }
+    else { liftMoving=0; liftFloor=liftTarget; MoveLanding(liftFloor,1); }
     return 1;
 }
 stock CallTop(end)
@@ -270,7 +269,8 @@ public OnObjectMoved(objectid)
     if(!ready) return 1;
     if(objectid==cabin)
     {
-        if(liftMoving==2) liftTimer=SetTimerEx(txtLift,500,false,txtInt,1); // le temps que tout le monde soit pose
+        cabFloor=liftTarget;
+        if(liftMoving==2) liftTimer=SetTimerEx(txtLift,500,false,txtInt,1); // cabine vide arrivee et immobile
         else if(liftMoving==3) { liftMoving=0; liftFloor=liftTarget; MoveLanding(liftFloor,1); }
     }
     else for(new k=0;k<FISH;k++) if(objectid==fish[k]) { SwimFish(k,0); break; }
