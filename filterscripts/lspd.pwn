@@ -111,13 +111,15 @@ new Text3D:label[FLOORS+CELLS+2];
 new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, liftTarget, liftMoving, topAt, topMoving, ready, entryTimer, liftTimer, topTimer;
 // Miroirs. Le mur est ouvert derriere la glace : on y voit la piece inversee (modele calcule), ses objets
 // inverses et un acteur qui recopie le joueur. Le tout est cree pour celui qui est dans la piece.
-#define TWIN_TIME      120        // creation et retrait du double, en ms ; il suit ensuite chaque paquet du joueur
+#define TWIN_TIME      50         // creation et retrait du double, en ms ; il suit ensuite chaque paquet du joueur
 #define TWIN_RANGE     6.0        // distance au miroir a partir de laquelle le double apparait
-#define TWIN_GAP       0.45       // le double reste toujours a cette distance derriere la glace
+#define TWIN_GAP       0.60       // le double reste toujours a cette distance derriere la glace
 #define TWIN_LEAD      40         // avance fixe en ms, ajoutee au ping pour compenser le retard
 #define TWIN_LEAD_MAX  220        // avance totale maximale, en ms
+#define TWIN_QUIET     90         // sans paquet depuis ce delai (ms), le joueur est considere a l'arret
+#define TWIN_NEAR      1.30       // plus pres que ca de la glace, le double marche au lieu de courir
 new mirSet[MAX_PLAYERS], mirRoom[MAX_PLAYERS], mirObj[MAX_PLAYERS][MIR_MAX], mirDoor[MAX_PLAYERS][MIR_DOORS][2], mirHide[MAX_PLAYERS][MIRRORS];
-new twin[MAX_PLAYERS], twinMove[MAX_PLAYERS], twinWant[MAX_PLAYERS], twinSame[MAX_PLAYERS], twinTick[MAX_PLAYERS], bool:twinAnim[MAX_PLAYERS], Float:twinPos[MAX_PLAYERS][3], Float:twinAng[MAX_PLAYERS], Float:twinSeen[MAX_PLAYERS], mirCount, mirTimer;
+new twin[MAX_PLAYERS], twinMove[MAX_PLAYERS], twinWant[MAX_PLAYERS], twinSame[MAX_PLAYERS], twinTick[MAX_PLAYERS], twinHold[MAX_PLAYERS], Float:twinFast[MAX_PLAYERS], bool:twinAnim[MAX_PLAYERS], Float:twinPos[MAX_PLAYERS][3], Float:twinAng[MAX_PLAYERS], Float:twinSeen[MAX_PLAYERS], mirCount, mirTimer;
 new txtMirror[]="MirrorTick", txtEntry[]="EntryTick", txtLift[]="LiftGo", txtTop[]="TopGo", txtInt[]="i";
 forward EntryTick();
 forward MirrorTick();
@@ -336,9 +338,9 @@ stock MirrorReset(playerid,bool:remove)
 stock Float:Limit(Float:v,Float:a,Float:b) return (v<a) ? a : ((v>b) ? b : v);
 // Place et angle du double. Le joueur est anticipe d'apres sa vitesse et son ping, car sa position arrive en
 // retard au serveur puis repart vers son ecran. Le resultat ne peut jamais franchir la glace ni les murs.
-stock TwinAim(playerid,k,&Float:x,&Float:y,&Float:z,&Float:a,&Float:speed)
+stock TwinAim(playerid,k,bool:moving,&Float:x,&Float:y,&Float:z,&Float:a,&Float:speed)
 {
-    new Float:vx,Float:vy,Float:vz,Float:turn, lead=GetPlayerPing(playerid)+TWIN_LEAD, now=GetTickCount(), Float:s;
+    new Float:vx,Float:vy,Float:vz,Float:turn, keys, ud, lr, Float:room, Float:push, lead=GetPlayerPing(playerid)+TWIN_LEAD, now=GetTickCount(), Float:s;
     if(lead>TWIN_LEAD_MAX) lead=TWIN_LEAD_MAX;
     s=float(lead)*0.001;
     GetPlayerPos(playerid,x,y,z);
@@ -346,12 +348,26 @@ stock TwinAim(playerid,k,&Float:x,&Float:y,&Float:z,&Float:a,&Float:speed)
     GetPlayerVelocity(playerid,vx,vy,vz);
     vx*=50.0; vy*=50.0; // metres par seconde
     speed=floatsqroot(vx*vx+vy*vy);
-    x+=vx*s; y+=vy*s;
+    // touches relachees : arret immediat, sans attendre que la vitesse retombe
+    GetPlayerKeys(playerid,keys,ud,lr);
+    if(!ud && !lr) moving=false;
+    if(!moving) speed=0.0;
+    // aucune avance a l'arret ou pendant un freinage ; vers la glace, jamais plus du tiers de ce qui reste
+    if(moving && speed>twinFast[playerid]*0.8)
+    {
+        vx*=s; vy*=s;
+        room=(MirPlane[k]-(MirAxis[k]?y:x)-TWIN_GAP)*0.333;
+        if(room<0.0) room=0.0;
+        push=MirAxis[k]?vy:vx;
+        if(push>room) { if(MirAxis[k]) vy=room; else vx=room; }
+        x+=vx; y+=vy;
+    }
+    twinFast[playerid]=speed;
     // rotation : meme anticipation, limitee
     turn=a-twinSeen[playerid];
     if(turn>180.0) turn-=360.0; else if(turn<-180.0) turn+=360.0;
-    if(now>twinTick[playerid] && now-twinTick[playerid]<200) turn=Limit(turn*float(lead)/float(now-twinTick[playerid]),-35.0,35.0); else turn=0.0;
-    twinSeen[playerid]=a; twinTick[playerid]=now;
+    if(moving && now>twinTick[playerid] && now-twinTick[playerid]<200) turn=Limit(turn*float(lead)/float(now-twinTick[playerid]),-35.0,35.0); else turn=0.0;
+    twinSeen[playerid]=a;
     a+=turn*0.6;
     Reflect(k,x,y);
     a=MirAxis[k] ? (180.0-a) : (0.0-a);
@@ -361,30 +377,40 @@ stock TwinAim(playerid,k,&Float:x,&Float:y,&Float:z,&Float:a,&Float:speed)
     if(MirAxis[k]) { y=Limit(y,MirPlane[k]+TWIN_GAP,MirBox[k][3]-0.4); x=Limit(x,MirBox[k][0]+0.4,MirBox[k][1]-0.4); }
     else { x=Limit(x,MirPlane[k]+TWIN_GAP,MirBox[k][1]-0.4); y=Limit(y,MirBox[k][2]+0.4,MirBox[k][3]-0.4); }
 }
-stock TwinFollow(playerid)
+stock TwinFollow(playerid,bool:moving)
 {
-    new Float:x,Float:y,Float:z,Float:a,Float:speed, mode, id=twin[playerid]-1;
-    TwinAim(playerid,mirSet[playerid]-1,x,y,z,a,speed);
-    if(floatabs(x-twinPos[playerid][0])>0.01 || floatabs(y-twinPos[playerid][1])>0.01 || floatabs(z-twinPos[playerid][2])>0.02)
+    new Float:x,Float:y,Float:z,Float:a,Float:speed, mode, k=mirSet[playerid]-1, id=twin[playerid]-1;
+    TwinAim(playerid,k,moving,x,y,z,a,speed);
+    // animations du tapis de course : elles restent sur place, contrairement a celles de la marche
+    mode=(speed>6.3) ? 3 : ((speed>3.0) ? 2 : ((speed>0.4) ? 1 : 0));
+    if(mode>1 && (MirAxis[k]?y:x)-MirPlane[k]<TWIN_NEAR) mode=1;
+    // l'arret est immediat ; seul un changement d'allure attend une confirmation
+    if(mode==twinWant[playerid]) twinSame[playerid]++; else { twinWant[playerid]=mode; twinSame[playerid]=0; }
+    if(mode!=twinMove[playerid] && (!mode || twinSame[playerid]>0))
     {
+        twinMove[playerid]=mode;
+        if(mode==3) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_sprint",4.1,1,0,0,0,0);
+        else if(mode==2) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_jog",4.1,1,0,0,0,0);
+        else if(mode==1) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_walk",4.1,1,0,0,0,0);
+        else { ApplyActorAnimation(id,"PED","IDLE_STANCE",16.0,1,0,0,0,0); twinHold[playerid]=10; } // remplace la course au lieu de la laisser finir
+    }
+    // apres un arret, la position est renvoyee pendant une demi-seconde pour annuler tout glissement
+    if(twinHold[playerid]>0 || floatabs(x-twinPos[playerid][0])>0.01 || floatabs(y-twinPos[playerid][1])>0.01 || floatabs(z-twinPos[playerid][2])>0.02)
+    {
+        if(twinHold[playerid]>0) twinHold[playerid]--;
         SetActorPos(id,x,y,z);
         twinPos[playerid][0]=x; twinPos[playerid][1]=y; twinPos[playerid][2]=z;
     }
     if(floatabs(a-twinAng[playerid])>1.5) { SetActorFacingAngle(id,a); twinAng[playerid]=a; }
-    // animations du tapis de course : elles restent sur place, contrairement a celles de la marche
-    mode=(speed>6.3) ? 3 : ((speed>3.0) ? 2 : ((speed>0.4) ? 1 : 0));
-    if(mode==twinWant[playerid]) twinSame[playerid]++; else { twinWant[playerid]=mode; twinSame[playerid]=0; }
-    if(mode==twinMove[playerid] || twinSame[playerid]<1) return 1;
-    twinMove[playerid]=mode;
-    if(mode==3) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_sprint",4.1,1,0,0,0,0);
-    else if(mode==2) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_jog",4.1,1,0,0,0,0);
-    else if(mode==1) ApplyActorAnimation(id,"GYMNASIUM","gym_tread_walk",4.1,1,0,0,0,0);
-    else ClearActorAnimations(id);
     return 1;
 }
 public OnPlayerUpdate(playerid)
 {
-    if(twin[playerid] && mirSet[playerid]) TwinFollow(playerid);
+    if(twin[playerid] && mirSet[playerid])
+    {
+        TwinFollow(playerid,true);
+        twinTick[playerid]=GetTickCount();
+    }
     return 1;
 }
 // creation et retrait du double
@@ -405,12 +431,17 @@ public MirrorTick()
         d=MirPlane[k]-(MirAxis[k]?y:x);
         Reflect(k,x,y);
         if(busy[k] || d<0.0 || d>TWIN_RANGE || GetPlayerState(i)!=PLAYER_STATE_ONFOOT || !InMir(MirBox[k],x,y,z)) { TwinOff(i); continue; }
-        if(twin[i]) continue;
+        if(twin[i])
+        {
+            // un joueur immobile n'envoie presque plus de paquets : c'est ici que le double s'arrete
+            if((twinMove[i] || twinHold[i]>0) && GetTickCount()-twinTick[i]>TWIN_QUIET) TwinFollow(i,false);
+            continue;
+        }
         if(!twinAnim[i]) { twinAnim[i]=true; ApplyAnimation(i,"GYMNASIUM","null",0.0,0,0,0,0,0); } // charge les animations chez lui
         new skin=GetPlayerCustomSkin(i);
         if(skin<=0) skin=GetPlayerSkin(i);
-        twinSeen[i]=0.0; twinTick[i]=0;
-        TwinAim(i,k,x,y,z,a,v);
+        twinSeen[i]=0.0; twinTick[i]=GetTickCount(); twinFast[i]=0.0; twinHold[i]=0;
+        TwinAim(i,k,false,x,y,z,a,v);
         new id=CreateActor(skin,x,y,z,a);
         if(id==INVALID_ACTOR_ID || id<0) continue;
         SetActorInvulnerable(id,true);
