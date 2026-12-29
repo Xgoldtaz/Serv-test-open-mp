@@ -5,6 +5,14 @@
 #endif
 
 #define LIMIT_NOEL 200
+// Decorations automatiques de noelmap : ce script n'en gere que les lumieres.
+// Leurs numeros suivent les placements de /noel. Elles ne sont pas dans noel.db.
+#define MAX_AUTO 1200
+#define TOTAL_NOEL (LIMIT_NOEL+MAX_AUTO)
+// Decorations automatiques eclairees en meme temps pour un joueur (sur MAX_LIT).
+#define AUTO_LIT 32
+// Une decoration automatique est refusee a moins de cette distance d'un placement /noel.
+#define AUTO_GAP 5.0
 #define D_MENU 28440
 #define D_MODELS 28441
 #define D_CONFIRM 28442
@@ -154,7 +162,8 @@ new const Float:SolidPos[SOLIDS][6] = {
     {2.350,0.000,5.100,0.000,116.000,0.000}
 };
 new DB:base, bool:ready;
-new obj[LIMIT_NOEL], kind[LIMIT_NOEL], owner[LIMIT_NOEL], bool:draft[LIMIT_NOEL];
+new Float:autoPos[MAX_AUTO][6], autoCount;
+new obj[LIMIT_NOEL], kind[TOTAL_NOEL], owner[LIMIT_NOEL], bool:draft[LIMIT_NOEL];
 new mode[MAX_PLAYERS], target[MAX_PLAYERS];
 new txtNoel1[] = "Noel | Suppression";
 new txtNoel2[] = "Supprimer";
@@ -215,6 +224,49 @@ stock DecorModel(k)
 {
     return (k==CHALET) ? DECOR_MODEL : DECOR_MODEL2-(k-CHALET-1);
 }
+// Position et rotation d'une decoration, placee avec /noel ou automatique.
+stock PosNoel(i,&Float:x,&Float:y,&Float:z)
+{
+    if(i<LIMIT_NOEL) return GetObjectPos(obj[i],x,y,z);
+    x=autoPos[i-LIMIT_NOEL][0]; y=autoPos[i-LIMIT_NOEL][1]; z=autoPos[i-LIMIT_NOEL][2];
+    return 1;
+}
+stock RotNoel(i,&Float:a,&Float:b,&Float:c)
+{
+    if(i<LIMIT_NOEL) return GetObjectRot(obj[i],a,b,c);
+    a=autoPos[i-LIMIT_NOEL][3]; b=autoPos[i-LIMIT_NOEL][4]; c=autoPos[i-LIMIT_NOEL][5];
+    return 1;
+}
+// Appelees par noelmap avec CallRemoteFunction.
+forward NoelAutoAdd(k,Float:x,Float:y,Float:z,Float:a,Float:b,Float:c);
+public NoelAutoAdd(k,Float:x,Float:y,Float:z,Float:a,Float:b,Float:c)
+{
+    if(!ready || k<0 || k>=sizeof Names || autoCount>=MAX_AUTO) return 0;
+    new Float:u,Float:v,Float:w;
+    for(new i=0;i<LIMIT_NOEL;i++) if(obj[i])
+    {
+        GetObjectPos(obj[i],u,v,w);
+        if(floatabs(u-x)<AUTO_GAP && floatabs(v-y)<AUTO_GAP && floatabs(w-z)<AUTO_GAP*2.0) return 0;
+    }
+    kind[LIMIT_NOEL+autoCount]=k;
+    autoPos[autoCount][0]=x; autoPos[autoCount][1]=y; autoPos[autoCount][2]=z;
+    autoPos[autoCount][3]=a; autoPos[autoCount][4]=b; autoPos[autoCount][5]=c;
+    return ++autoCount;
+}
+forward NoelAutoClear();
+public NoelAutoClear()
+{
+    for(new p=0;p<MAX_PLAYERS;p++)
+    {
+        if(!litCount[p]) continue;
+        for(new s=0;s<MAX_LIT;s++) if(litDeco[p][s]>LIMIT_NOEL) SlotOff(p,s);
+    }
+    autoCount=0;
+    return 1;
+}
+// Nombre de decorations automatiques, plus 1 (0 = noel absent).
+forward NoelAutoCount();
+public NoelAutoCount() return ready ? autoCount+1 : 0;
 stock SpawnNoel(i,k,Float:x,Float:y,Float:z,Float:a,Float:b,Float:c)
 {
     new o=CreateObject(BodyModel(k),x,y,z,a,b,c,120.0);
@@ -270,8 +322,8 @@ stock LightsOn(p,i)
     while(s<MAX_LIT && litDeco[p][s]) s++;
     if(s>=MAX_LIT) return 0;
     new Float:x,Float:y,Float:z,Float:a,Float:b,Float:c,k=kind[i];
-    GetObjectPos(obj[i],x,y,z);
-    GetObjectRot(obj[i],a,b,c);
+    PosNoel(i,x,y,z);
+    RotNoel(i,a,b,c);
     litDeco[p][s]=i+1;
     litCount[p]++;
     shown[p][s]=MaskNoel(i);
@@ -373,7 +425,7 @@ stock PlayerStep(p)
         new i=litDeco[p][s]-1,mask=MaskNoel(i),diff=mask^shown[p][s],up=diff&mask,down=diff&shown[p][s];
         if(!diff) continue;
         new Float:x,Float:y,Float:z;
-        GetObjectPos(obj[i],x,y,z);
+        PosNoel(i,x,y,z);
         // Allumer avant d'eteindre, pour ne jamais laisser de trou noir.
         for(new g=0;g<GROUPS;g++) if(((up>>g)&1) && lights[p][s][g]) { SetPlayerObjectPos(p,lights[p][s][g],x,y,z); budget--; }
         for(new g=0;g<GROUPS;g++) if(((down>>g)&1) && lights[p][s][g]) { SetPlayerObjectPos(p,lights[p][s][g],x,y,z-HIDE_Z); budget--; }
@@ -382,7 +434,7 @@ stock PlayerStep(p)
     }
     return 1;
 }
-stock bool:MovedNoel(i) return (owner[i] && mode[owner[i]-1]==MOVING);
+stock bool:MovedNoel(i) return (i<LIMIT_NOEL && owner[i] && mode[owner[i]-1]==MOVING);
 public NearTick()
 {
     for(new i=0;i<LIMIT_NOEL;i++)
@@ -399,20 +451,30 @@ public NearTick()
             PlayerOff(p);
             continue;
         }
-        new Float:x,Float:y,Float:z,bool:has[LIMIT_NOEL];
+        new Float:x,Float:y,Float:z,autoLit;
+        static bool:has[TOTAL_NOEL];
+        for(new i=0;i<TOTAL_NOEL;i++) has[i]=false;
         for(new s=0;s<MAX_LIT;s++)
         {
             if(!litDeco[p][s]) continue;
             new i=litDeco[p][s]-1;
-            GetObjectPos(obj[i],x,y,z);
+            PosNoel(i,x,y,z);
             if(MovedNoel(i) || !IsPlayerInRangeOfPoint(p,FAR_DIST,x,y,z)) SlotOff(p,s);
-            else has[i]=true;
+            else { has[i]=true; if(i>=LIMIT_NOEL) autoLit++; }
         }
         for(new i=0;i<LIMIT_NOEL && litCount[p]<MAX_LIT;i++)
         {
             if(!obj[i] || has[i] || MovedNoel(i)) continue;
-            GetObjectPos(obj[i],x,y,z);
+            PosNoel(i,x,y,z);
             if(IsPlayerInRangeOfPoint(p,NEAR_DIST,x,y,z) && !LightsOn(p,i)) break;
+        }
+        for(new i=LIMIT_NOEL;i<LIMIT_NOEL+autoCount && autoLit<AUTO_LIT && litCount[p]<MAX_LIT;i++)
+        {
+            if(has[i]) continue;
+            PosNoel(i,x,y,z);
+            if(!IsPlayerInRangeOfPoint(p,NEAR_DIST,x,y,z)) continue;
+            if(!LightsOn(p,i)) break;
+            autoLit++;
         }
     }
     return 1;

@@ -16,8 +16,8 @@ main() {}
 
 // Nom du fichier sans extension et fonction de controle du filterscript.
 // 0 = absent, 1 = pret, 2 = present mais initialisation incomplete.
-new const BaladeScripts[][] = {"noel","lspd"};
-new const BaladeChecks[][] = {"BaladeNoelStatus","BaladeLspdStatus"};
+new const BaladeScripts[][] = {"noel","lspd","noelmap"};
+new const BaladeChecks[][] = {"BaladeNoelStatus","BaladeLspdStatus","BaladeNoelMapStatus"};
 new checkTimer;
 new checkName[] = "CheckBaladeScripts";
 forward CheckBaladeScripts();
@@ -144,7 +144,7 @@ public OnPlayerCommandText(playerid,cmdtext[])
     {
         SendClientMessage(playerid,INFO,"A pied : /ls Los Santos, /sf San Fierro, /lv Las Venturas.");
         SendClientMessage(playerid,INFO,"/voiture ou /car, /moto, /heli, /retirer | Un vehicule personnel a la fois.");
-        return SendClientMessage(playerid,INFO,"/jour ou /nuit pour ton ecran | /noel pour les decorations | /lspd pour le commissariat.");
+        return SendClientMessage(playerid,INFO,"/jour ou /nuit pour ton ecran | /noel pour les decorations | /noeltp pour les visiter | /lspd pour le commissariat.");
     }
     if(!IsPlayerSpawnedLocal(playerid)) return 0;
     if(!strcmp(cmdtext,"/ls",true)) return Travel(playerid,0);

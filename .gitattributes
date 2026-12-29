@@ -1,4 +1,6 @@
 *.dff binary
 *.txd binary
 *.amx binary
+*.dll binary
+*.so binary
 * -text
