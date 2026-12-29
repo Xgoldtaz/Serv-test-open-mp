@@ -44,9 +44,11 @@
 #define ROOF_Z         31.7
 #define TOP_X          1564.90    // second ascenseur : etage 3 vers plateforme
 #define TOP_Y          (-1682.50)
-#define GATE_X         1588.55    // barrieres du parking, ouvertes a l'approche d'un vehicule
-#define GATE_Y         (-1634.60)
-#define GATE_RANGE     14.0
+#define GATE_X         1546.27    // grille du parking exterieur, ouverte a l'approche
+#define GATE_Y         (-1628.10)
+#define GATE_CAR       16.0       // distance d'ouverture en vehicule
+#define GATE_FOOT      6.0        // distance d'ouverture a pied
+#define GATE_SLIDE     3.80
 #define FISH           10
 
 new const Files[FILES][] =
@@ -55,7 +57,7 @@ new const Files[FILES][] =
     "lspd_n0.dff","lspd_n1.dff","lspd_n2.dff","lspd_n3.dff",
     "lspd_m0a.dff","lspd_m0b.dff","lspd_m1a.dff","lspd_m1b.dff","lspd_m2a.dff","lspd_m2b.dff","lspd_m3a.dff","lspd_m3b.dff",
     "lspd_cabine.dff","lspd_palier.dff","lspd_porte.dff","lspd_portev.dff","lspd_grille.dff",
-    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff","lspd_toit.dff","lspd_sas.dff","lspd_lueur.dff","lspd_parvis.dff","lspd_cabine2.dff","lspd_barriere.dff"
+    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff","lspd_toit.dff","lspd_sas.dff","lspd_lueur.dff","lspd_parvis.dff","lspd_cabine2.dff","lspd_portail.dff"
 };
 new Txd[] = "lspd.txd";
 new const Float:Fixed[BODY][4] =    // x, y, z, distance d'affichage
@@ -81,10 +83,10 @@ new const Float:Fixed[BODY][4] =    // x, y, z, distance d'affichage
 new const Float:FloorZ[FLOORS] = {15.2,18.3,22.4,5.2,27.5};
 new const LiftMenu[FLOORS] = {4,2,1,0,3};
 #include "lspd_meubles.inc"
-new const Float:GatePos[2][4] =   // barrieres : pivot x, y, z, angle
+new const Float:GatePos[2][4] =   // vantaux de la grille : x, y, z, angle
 {
-    {1588.5500,-1635.2000,13.4530,0.0},
-    {1588.5500,-1633.9500,13.4530,180.0}
+    {1546.2700,-1628.1000,12.4400,0.0},
+    {1546.2700,-1628.1000,12.4400,180.0}
 };
 new const Float:Cell[CELLS][2] =
 {
@@ -191,7 +193,7 @@ stock MoveTopDoor(end,open)
 stock MoveGate(open)
 {
     gateOpen=open;
-    for(new i=0;i<sizeof GatePos;i++) MoveObject(gate[i],GatePos[i][0],GatePos[i][1],GatePos[i][2]+(open?0.05:0.0),0.05,0.0,open?84.0:0.0,GatePos[i][3]);
+    for(new i=0;i<sizeof GatePos;i++) MoveObject(gate[i],GatePos[i][0],GatePos[i][1]+(open?(i?-GATE_SLIDE:GATE_SLIDE):0.0),GatePos[i][2],2.4);
 }
 stock CallLift(target)
 {
@@ -313,7 +315,11 @@ public EntryTick()
         if(!IsPlayerConnected(i)) continue;
         GetPlayerPos(i,x,y,z);
         if((i&1)==nearTurn) PropsNear(i,x,y,z);
-        if(z>8.0 && z<17.0 && floatabs(x-GATE_X)<GATE_RANGE && floatabs(y-GATE_Y)<GATE_RANGE && IsPlayerInAnyVehicle(i)) cars=1;
+        if(z>11.0 && z<17.0)
+        {
+            new Float:r=IsPlayerInAnyVehicle(i) ? GATE_CAR : GATE_FOOT;
+            if(floatabs(x-GATE_X)<r && floatabs(y-GATE_Y)<r) cars=1;
+        }
         if(x<1540.0 || x>1580.0 || y<-1716.0 || y>-1636.0 || z<4.0 || z>31.2) continue;
         if(x>1552.5 && x<1559.2 && y>-1678.4 && y<-1672.8 && z>14.5 && z<18.0) near=1;
         for(new d=0;d<sizeof Doors;d++)
