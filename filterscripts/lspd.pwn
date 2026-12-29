@@ -11,7 +11,7 @@
 #define INFO           0xBCE7FFFF
 
 #define TEXTURES_JEU   1          // textures de GTA sur les meubles sur mesure (0 = textures du pack)
-#define FILES          31
+#define FILES          33
 #define BODY           17
 #define MODEL_CAR      17
 #define MODEL_LANDING  18
@@ -22,6 +22,8 @@
 #define MODEL_ROOF     27
 #define MODEL_SAS      28
 #define MODEL_YARD     30
+#define MODEL_CAR2     31
+#define MODEL_GATE     32
 #define MODEL_GLOW     29         // lumiere volumetrique de l'abri du toit (visible la nuit)
 #define VEHICULES      1          // voitures de police et fourriere du parking (0 = aucune)
 #define DOOR_RANGE     2.0
@@ -36,19 +38,15 @@
 #define DOOR_X         1555.95
 #define DOOR_Z         15.20
 #define SHAFT_X        1573.08
-// Etage 3 : sas dans la tour. L'ascenseur principal ne peut pas traverser le toit : portes fermees,
-// ses passagers passent directement de la cabine a l'arret a une cabine identique, fixe, du sas.
-// Personne n'est jamais deplace pendant que la cabine bouge.
-// Le second ascenseur a deux cabines fixes (sas et toit) : aucun mouvement, donc aucune collision.
-#define SAS_Z          31.0
-#define ROOF_Z         27.4
-#define SAS_X          1569.90    // cabine principale cote sas
-#define SAS_Y          (-1677.60)
-#define LIFT_TIME      2200       // duree du trajet vers l'etage 3, cabine a l'arret
-#define TOP_X          1564.90    // second ascenseur : sas (SAS_TOP_Y) vers toit (ROOF_Y)
-#define SAS_TOP_Y      (-1669.20)
-#define ROOF_Y         (-1682.50)
-#define TOP_TIME       2200       // duree du trajet sas - toit, portes fermees
+// Etage 3 au pied de la tour, heliport sur une plateforme au-dessus : les deux cabines montent vraiment,
+// dans une gaine continue, comme entre les autres etages.
+#define SAS_Z          27.5
+#define ROOF_Z         31.7
+#define TOP_X          1564.90    // second ascenseur : etage 3 vers plateforme
+#define TOP_Y          (-1682.50)
+#define GATE_X         1588.55    // barrieres du parking, ouvertes a l'approche d'un vehicule
+#define GATE_Y         (-1634.60)
+#define GATE_RANGE     14.0
 #define FISH           10
 
 new const Files[FILES][] =
@@ -57,7 +55,7 @@ new const Files[FILES][] =
     "lspd_n0.dff","lspd_n1.dff","lspd_n2.dff","lspd_n3.dff",
     "lspd_m0a.dff","lspd_m0b.dff","lspd_m1a.dff","lspd_m1b.dff","lspd_m2a.dff","lspd_m2b.dff","lspd_m3a.dff","lspd_m3b.dff",
     "lspd_cabine.dff","lspd_palier.dff","lspd_porte.dff","lspd_portev.dff","lspd_grille.dff",
-    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff","lspd_toit.dff","lspd_sas.dff","lspd_lueur.dff","lspd_parvis.dff"
+    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff","lspd_toit.dff","lspd_sas.dff","lspd_lueur.dff","lspd_parvis.dff","lspd_cabine2.dff","lspd_barriere.dff"
 };
 new Txd[] = "lspd.txd";
 new const Float:Fixed[BODY][4] =    // x, y, z, distance d'affichage
@@ -80,9 +78,14 @@ new const Float:Fixed[BODY][4] =    // x, y, z, distance d'affichage
     {1565.0000,-1675.7500,5.2000,120.0},
     {1565.0000,-1675.7500,5.2000,120.0}
 };
-new const Float:FloorZ[FLOORS] = {15.2,18.3,22.4,5.2,31.0};
+new const Float:FloorZ[FLOORS] = {15.2,18.3,22.4,5.2,27.5};
 new const LiftMenu[FLOORS] = {4,2,1,0,3};
 #include "lspd_meubles.inc"
+new const Float:GatePos[2][4] =   // barrieres : pivot x, y, z, angle
+{
+    {1588.5500,-1635.2000,13.4530,0.0},
+    {1588.5500,-1633.9500,13.4530,180.0}
+};
 new const Float:Cell[CELLS][2] =
 {
     {1544.0800,-1709.6600},
@@ -97,7 +100,7 @@ new const Float:Cell[CELLS][2] =
     {1552.1800,-1706.9400},
     {1554.8800,-1706.9400}
 };
-new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, twin, glow, yard, outside[sizeof OutObjects], topDoor[2][2], topCab[2], roof, sas, fish[FISH], fishDir[FISH], Float:fishY[FISH], Float:fishZ[FISH], cell[CELLS];
+new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, glow, yard, outside[sizeof OutObjects], topDoor[2][2], topCab, gate[sizeof GatePos], gateOpen, roof, sas, fish[FISH], fishDir[FISH], Float:fishY[FISH], Float:fishZ[FISH], cell[CELLS];
 new doorLeaf[sizeof Doors][2], bool:doorOpen[sizeof Doors];
 new near_[MAX_PLAYERS][MAX_NEAR]; // meuble+1 dans les 16 bits hauts, objet joueur dans les 16 bits bas
 new nearCount[MAX_PLAYERS], nearTurn;
@@ -105,7 +108,7 @@ new nearCount[MAX_PLAYERS], nearTurn;
 new parked[sizeof Cars];
 #endif
 new Text3D:label[FLOORS+CELLS+2];
-new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, cabFloor, liftTarget, liftMoving, topAt, topMoving, ready, entryTimer, liftTimer, topTimer;
+new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, liftTarget, liftMoving, topAt, topMoving, ready, entryTimer, liftTimer, topTimer;
 new txtEntry[]="EntryTick", txtLift[]="LiftGo", txtTop[]="TopGo", txtInt[]="i";
 forward EntryTick();
 forward LiftGo(stage);
@@ -168,8 +171,8 @@ stock MoveCell(c,open)
 stock LandingPos(floor,i,open,&Float:x,&Float:y)
 {
     new Float:d=(i?1.0:-1.0)*(open?0.88:0.30);
-    if(floor==4) { x=SAS_X-1.22; y=SAS_Y+d; }
-    else { x=SHAFT_X; y=LIFT_Y+d; }
+    #pragma unused floor
+    x=SHAFT_X; y=LIFT_Y+d;
 }
 stock MoveLanding(floor,open)
 {
@@ -180,26 +183,15 @@ stock MoveLanding(floor,open)
         MoveObject(landing[floor][i],x,y,FloorZ[floor],0.9);
     }
 }
+// end : 0 = etage 3 (porte cote salle), 1 = plateforme (porte cote heliport)
 stock MoveTopDoor(end,open)
 {
-    for(new i=0;i<2;i++) MoveObject(topDoor[end][i],TOP_X+(i?1.0:-1.0)*(open?0.88:0.30),(end?ROOF_Y:SAS_TOP_Y)-1.22,end?ROOF_Z:SAS_Z,0.9);
+    for(new i=0;i<2;i++) MoveObject(topDoor[end][i],TOP_X+(i?1.0:-1.0)*(open?0.88:0.30),TOP_Y+(end?-1.22:1.22),end?ROOF_Z:SAS_Z,0.9);
 }
-// passagers d'une cabine arretee vers sa jumelle : meme place, pieds poses sur le plancher
-stock HopPlayers(Float:x,Float:y,Float:z,Float:tx,Float:ty,Float:tz,Float:rx,Float:ry)
+stock MoveGate(open)
 {
-    new Float:a,Float:b,Float:c;
-    for(new i=0;i<MAX_PLAYERS;i++)
-    {
-        if(!IsPlayerConnected(i)) continue;
-        GetPlayerPos(i,a,b,c);
-        a-=x; b-=y;
-        if(floatabs(a)>rx || floatabs(b)>ry || c<z-0.8 || c>z+2.6) continue;
-        // a l'ecart des parois
-        if(a>rx-0.55) a=rx-0.55; else if(a<0.55-rx) a=0.55-rx;
-        if(b>ry-0.55) b=ry-0.55; else if(b<0.55-ry) b=0.55-ry;
-        SetPlayerPos(i,tx+a,ty+b,tz+1.02);
-        PropsNear(i,tx+a,ty+b,tz+1.02);
-    }
+    gateOpen=open;
+    for(new i=0;i<sizeof GatePos;i++) MoveObject(gate[i],GatePos[i][0],GatePos[i][1],GatePos[i][2]+(open?0.05:0.0),0.05,0.0,open?84.0:0.0,GatePos[i][3]);
 }
 stock CallLift(target)
 {
@@ -211,23 +203,12 @@ stock CallLift(target)
     liftTimer=SetTimerEx(txtLift,900,false,txtInt,0);
     return 1;
 }
-// 0 : depart, 1 : changement de cabine (tout est immobile), 2 : ouverture
+// portes fermees : la cabine part, avec ses passagers
 public LiftGo(stage)
 {
+    #pragma unused stage
     liftTimer=0;
-    if(!stage)
-    {
-        // vers le sas : la cabine reste a son etage. Depuis le sas : elle rejoint d'abord l'etage demande, vide.
-        if(liftTarget==4 || (liftFloor==4 && cabFloor==liftTarget)) { liftMoving=2; liftTimer=SetTimerEx(txtLift,LIFT_TIME,false,txtInt,1); }
-        else { liftMoving=(liftFloor==4) ? 2 : 3; MoveObject(cabin,LIFT_X,LIFT_Y,FloorZ[liftTarget],(liftFloor==4) ? 5.0 : 2.2); }
-    }
-    else if(stage==1)
-    {
-        if(liftFloor==4) HopPlayers(SAS_X,SAS_Y,SAS_Z,LIFT_X,LIFT_Y,FloorZ[liftTarget],1.10,1.18);
-        else HopPlayers(LIFT_X,LIFT_Y,FloorZ[cabFloor],SAS_X,SAS_Y,SAS_Z,1.10,1.18);
-        liftTimer=SetTimerEx(txtLift,700,false,txtInt,2);
-    }
-    else { liftMoving=0; liftFloor=liftTarget; MoveLanding(liftFloor,1); }
+    MoveObject(cabin,LIFT_X,LIFT_Y,FloorZ[liftTarget],2.2);
     return 1;
 }
 stock CallTop(end)
@@ -241,38 +222,28 @@ stock CallTop(end)
 }
 public TopGo(stage)
 {
+    #pragma unused stage
     topTimer=0;
-    if(!stage) topTimer=SetTimerEx(txtTop,TOP_TIME,false,txtInt,1);
-    else if(stage==1)
-    {
-        if(topAt) HopPlayers(TOP_X,ROOF_Y,ROOF_Z,TOP_X,SAS_TOP_Y,SAS_Z,1.18,1.10);
-        else HopPlayers(TOP_X,SAS_TOP_Y,SAS_Z,TOP_X,ROOF_Y,ROOF_Z,1.18,1.10);
-        topTimer=SetTimerEx(txtTop,700,false,txtInt,2);
-    }
-    else { topMoving=0; topAt=1-topAt; MoveTopDoor(topAt,1); }
+    MoveObject(topCab,TOP_X,TOP_Y,topAt ? SAS_Z : ROOF_Z,2.2);
     return 1;
 }
 // va-et-vient dans la partie centrale du bac ; la position est recalee a chaque demi-tour
 stock SwimFish(k,first)
 {
     new Float:x=1559.05+0.035*float(k), Float:t=0.8+0.05*float(random(11));
-    if(first) fishY[k]=-1677.1+0.24*float(k-5), fishZ[k]=32.30+0.06*float((k*7)%10), fishDir[k]=k&1;
+    if(first) fishY[k]=-1677.1+0.24*float(k-5), fishZ[k]=28.80+0.06*float((k*7)%10), fishDir[k]=k&1;
     SetObjectPos(fish[k],x,fishY[k],fishZ[k]);
     fishDir[k]=1-fishDir[k];
     SetObjectRot(fish[k],0.0,0.0,fishDir[k] ? 0.0 : 180.0);
     fishY[k]=-1677.1+(fishDir[k] ? t : -t);
-    fishZ[k]=32.25+0.05*float(random(14));
+    fishZ[k]=28.75+0.05*float(random(14));
     MoveObject(fish[k],x,fishY[k],fishZ[k],0.14+0.02*float(random(9)));
 }
 public OnObjectMoved(objectid)
 {
     if(!ready) return 1;
-    if(objectid==cabin)
-    {
-        cabFloor=liftTarget;
-        if(liftMoving==2) liftTimer=SetTimerEx(txtLift,500,false,txtInt,1); // cabine vide arrivee et immobile
-        else if(liftMoving==3) { liftMoving=0; liftFloor=liftTarget; MoveLanding(liftFloor,1); }
-    }
+    if(objectid==cabin) { if(liftMoving) { liftMoving=0; liftFloor=liftTarget; MoveLanding(liftFloor,1); } }
+    else if(objectid==topCab) { if(topMoving) { topMoving=0; topAt=1-topAt; MoveTopDoor(topAt,1); } }
     else for(new k=0;k<FISH;k++) if(objectid==fish[k]) { SwimFish(k,0); break; }
     return 1;
 }
@@ -281,7 +252,8 @@ public OnObjectMoved(objectid)
 stock PropFloor(Float:x,Float:y,Float:z)
 {
     if(x<1505.0 || x>1630.0 || y<-1740.0 || y>-1615.0 || z>70.0 || z<2.0) return -1;
-    return z<12.4 ? 3 : (z<18.2 ? 0 : (z<22.2 ? 1 : (z<26.6 ? 2 : ((z>29.6 && z<35.0 && x>1557.7 && x<1572.1 && y>-1683.9 && y<-1667.3) ? 4 : 5))));
+    if(z>26.6 && z<31.2 && y>-1683.9 && y<-1667.3 && x>1557.7 && (x<1571.5 || (x<1576.0 && y>-1677.0 && y<-1674.2))) return 4;
+    return z<12.4 ? 3 : (z<18.2 ? 0 : (z<22.2 ? 1 : (z<26.6 ? 2 : 5)));
 }
 stock PropsClear(playerid)
 {
@@ -335,13 +307,14 @@ stock PropsNear(playerid,Float:x,Float:y,Float:z)
 }
 public EntryTick()
 {
-    new near, bool:want[sizeof Doors], cells[CELLS], Float:x, Float:y, Float:z, Float:a, Float:b;
+    new near, cars, bool:want[sizeof Doors], cells[CELLS], Float:x, Float:y, Float:z, Float:a, Float:b;
     for(new i=0;i<MAX_PLAYERS;i++)
     {
         if(!IsPlayerConnected(i)) continue;
         GetPlayerPos(i,x,y,z);
         if((i&1)==nearTurn) PropsNear(i,x,y,z);
-        if(x<1540.0 || x>1580.0 || y<-1716.0 || y>-1636.0 || z<4.0 || z>27.0) continue;
+        if(z>8.0 && z<17.0 && floatabs(x-GATE_X)<GATE_RANGE && floatabs(y-GATE_Y)<GATE_RANGE && IsPlayerInAnyVehicle(i)) cars=1;
+        if(x<1540.0 || x>1580.0 || y<-1716.0 || y>-1636.0 || z<4.0 || z>31.2) continue;
         if(x>1552.5 && x<1559.2 && y>-1678.4 && y<-1672.8 && z>14.5 && z<18.0) near=1;
         for(new d=0;d<sizeof Doors;d++)
         {
@@ -361,6 +334,7 @@ public EntryTick()
     }
     nearTurn=1-nearTurn;
     if(near!=entryOpen) MoveEntry(near);
+    if(cars!=gateOpen) MoveGate(cars);
     for(new d=0;d<sizeof Doors;d++) if(want[d]!=doorOpen[d]) MoveDoor(d,want[d]);
     for(new c=0;c<CELLS;c++)
     {
@@ -381,18 +355,17 @@ public OnFilterScriptInit()
         pane[i]=CreateObject(FIRST_LSPD-MODEL_PANE,DOOR_X,y,DOOR_Z,0.0,0.0,i?180.0:0.0,200.0);
     }
     cabin=CreateObject(FIRST_LSPD-MODEL_CAR,LIFT_X,LIFT_Y,FloorZ[0],0.0,0.0,0.0,150.0);
-    sas=CreateObject(FIRST_LSPD-MODEL_SAS,1564.0,-1677.0,SAS_Z,0.0,0.0,0.0,60.0);
-    twin=CreateObject(FIRST_LSPD-MODEL_CAR,SAS_X,SAS_Y,SAS_Z,0.0,0.0,0.0,60.0);
-    topCab[0]=CreateObject(FIRST_LSPD-MODEL_CAR,TOP_X,SAS_TOP_Y,SAS_Z,0.0,0.0,90.0,60.0);
-    topCab[1]=CreateObject(FIRST_LSPD-MODEL_CAR,TOP_X,ROOF_Y,ROOF_Z,0.0,0.0,90.0,60.0);
+    sas=CreateObject(FIRST_LSPD-MODEL_SAS,1564.0,-1677.0,SAS_Z,0.0,0.0,0.0,80.0);
+    topCab=CreateObject(FIRST_LSPD-MODEL_CAR2,TOP_X,TOP_Y,SAS_Z,0.0,0.0,90.0,150.0);
+    for(new i=0;i<sizeof GatePos;i++) gate[i]=CreateObject(FIRST_LSPD-MODEL_GATE,GatePos[i][0],GatePos[i][1],GatePos[i][2],0.0,0.0,GatePos[i][3],200.0);
     for(new e=0;e<2;e++)
     {
-        for(new i=0;i<2;i++) topDoor[e][i]=CreateObject(FIRST_LSPD-MODEL_LANDING,TOP_X+(i?1.0:-1.0)*(e?0.30:0.88),(e?ROOF_Y:SAS_TOP_Y)-1.22,e?ROOF_Z:SAS_Z,0.0,0.0,90.0,e?150.0:60.0);
-        label[FLOORS+CELLS+e]=Create3DTextLabel(e?("Ascenseur du sas : touche Y"):("Ascenseur du toit : touche Y"),INFO,TOP_X+0.94,(e?ROOF_Y:SAS_TOP_Y)-1.42,(e?ROOF_Z:SAS_Z)+1.45,4.0,0,1);
+        for(new i=0;i<2;i++) topDoor[e][i]=CreateObject(FIRST_LSPD-MODEL_LANDING,TOP_X+(i?1.0:-1.0)*(e?0.30:0.88),TOP_Y+(e?-1.22:1.22),e?ROOF_Z:SAS_Z,0.0,0.0,90.0,e?150.0:60.0);
+        label[FLOORS+CELLS+e]=Create3DTextLabel(e?("Vers l'etage 3 : touche Y"):("Vers l'heliport : touche Y"),INFO,TOP_X+(e?1.10:-0.94),TOP_Y+(e?-1.45:1.45),(e?ROOF_Z:SAS_Z)+1.45,4.0,0,1);
     }
     for(new k=0;k<FISH;k++)
     {
-        fish[k]=CreateObject(k%3==0 ? 1599 : (k%3==1 ? 1600 : 1604),1559.05+0.035*float(k),-1677.1,32.5,0.0,0.0,0.0,25.0);
+        fish[k]=CreateObject(k%3==0 ? 1599 : (k%3==1 ? 1600 : 1604),1559.05+0.035*float(k),-1677.1,29.0,0.0,0.0,0.0,25.0);
         SwimFish(k,1);
     }
     glow=CreateObject(FIRST_LSPD-MODEL_GLOW,TOP_X,-1684.6,ROOF_Z,0.0,0.0,0.0,250.0);
@@ -407,7 +380,7 @@ public OnFilterScriptInit()
             LandingPos(f,i,f?0:1,x,y);
             landing[f][i]=CreateObject(FIRST_LSPD-MODEL_LANDING,x,y,FloorZ[f],0.0,0.0,0.0,f==4 ? 60.0 : 150.0);
         }
-        label[f]=Create3DTextLabel("Ascenseur : touche Y",INFO,f==4 ? 1568.45 : 1572.9,f==4 ? -1676.64 : -1674.64,FloorZ[f]+1.45,4.0,0,1);
+        label[f]=Create3DTextLabel("Ascenseur : touche Y",INFO,1572.9,f==4 ? -1676.54 : -1674.64,FloorZ[f]+1.45,4.0,0,1);
     }
     for(new c=0;c<CELLS;c++)
     {
@@ -455,8 +428,9 @@ public OnFilterScriptExit()
     DestroyObject(glow);
     DestroyObject(yard);
     for(new i=0;i<sizeof OutObjects;i++) DestroyObject(outside[i]);
-    DestroyObject(twin);
-    for(new e=0;e<2;e++) { DestroyObject(topCab[e]); for(new i=0;i<2;i++) DestroyObject(topDoor[e][i]); }
+    DestroyObject(topCab);
+    for(new e=0;e<2;e++) for(new i=0;i<2;i++) DestroyObject(topDoor[e][i]);
+    for(new i=0;i<sizeof GatePos;i++) DestroyObject(gate[i]);
     for(new k=0;k<FISH;k++) DestroyObject(fish[k]);
     for(new d=0;d<sizeof Doors;d++) for(new i=0;i<=Doors[d][3];i++) DestroyObject(doorLeaf[d][i]);
 #if VEHICULES
@@ -485,35 +459,30 @@ public OnPlayerKeyStateChange(playerid,newkeys,oldkeys)
     new Float:x,Float:y,Float:z,Float:cx,Float:cy,Float:cz;
     GetPlayerPos(playerid,x,y,z);
     if(x<1540.0 || x>1580.0 || y<-1716.0 || y>-1636.0 || z<4.0 || z>36.0) return 1;
-    // dans la cabine principale (ou sa jumelle du sas)
+    // dans la cabine principale
     new bool:inside=false;
     GetObjectPos(cabin,cx,cy,cz);
     if(floatabs(x-LIFT_X)<1.15 && floatabs(y-LIFT_Y)<1.25 && z>cz-0.3 && z<cz+2.2) inside=true;
-    GetObjectPos(twin,cx,cy,cz);
-    if(floatabs(x-SAS_X)<1.15 && floatabs(y-SAS_Y)<1.25 && z>cz-0.3 && z<cz+2.2) inside=true;
     if(inside)
     {
         if(liftMoving) return SendClientMessage(playerid,INFO,"Ascenseur en mouvement.");
-        ShowPlayerDialog(playerid,DIALOG_LIFT,DIALOG_STYLE_LIST,"Ascenseur","Etage 3 : sas, acces au toit\nEtage 2 : direction, conference, cafeteria\nEtage 1 : brigades, cameras, laboratoire\nRez-de-chaussee : accueil, cellules, armurerie\nSous-sol : parking, materiel","Valider","Fermer");
+        ShowPlayerDialog(playerid,DIALOG_LIFT,DIALOG_STYLE_LIST,"Ascenseur","Etage 3 : salle de crise, acces heliport\nEtage 2 : direction, conference, cafeteria\nEtage 1 : brigades, cameras, laboratoire\nRez-de-chaussee : accueil, cellules, armurerie\nSous-sol : parking, materiel","Valider","Fermer");
         return 1;
     }
     // second ascenseur : une seule destination, il part tout de suite
-    for(new e=0;e<2;e++)
+    GetObjectPos(topCab,cx,cy,cz);
+    if(floatabs(x-cx)<1.25 && floatabs(y-cy)<1.15 && z>cz-0.3 && z<cz+2.2)
     {
-        GetObjectPos(topCab[e],cx,cy,cz);
-        if(floatabs(x-cx)<1.25 && floatabs(y-cy)<1.15 && z>cz-0.3 && z<cz+2.2)
-        {
-            if(topMoving) return SendClientMessage(playerid,INFO,"Ascenseur en mouvement.");
-            CallTop(1-e);
-            return SendClientMessage(playerid,INFO,e ? ("Direction le sas de l'etage 3.") : ("Direction le toit."));
-        }
-        if(IsPlayerInRangeOfPoint(playerid,1.8,TOP_X,(e?ROOF_Y:SAS_TOP_Y)-2.0,(e?ROOF_Z:SAS_Z)+1.0))
-        {
-            if(!CallTop(e)) return SendClientMessage(playerid,INFO,"Ascenseur en mouvement, attends son arrivee.");
-            return SendClientMessage(playerid,INFO,"Ascenseur appele. Entre puis appuie sur Y pour partir.");
-        }
+        if(topMoving) return SendClientMessage(playerid,INFO,"Ascenseur en mouvement.");
+        CallTop(1-topAt);
+        return SendClientMessage(playerid,INFO,topAt ? ("Direction l'etage 3.") : ("Direction l'heliport."));
     }
-    for(new f=0;f<FLOORS;f++) if(IsPlayerInRangeOfPoint(playerid,1.8,f==4 ? SAS_X-2.0 : 1572.3,f==4 ? SAS_Y : LIFT_Y,FloorZ[f]+1.0))
+    for(new e=0;e<2;e++) if(IsPlayerInRangeOfPoint(playerid,1.8,TOP_X,TOP_Y+(e?-2.2:2.2),(e?ROOF_Z:SAS_Z)+1.0))
+    {
+        if(!CallTop(e)) return SendClientMessage(playerid,INFO,"Ascenseur en mouvement, attends son arrivee.");
+        return SendClientMessage(playerid,INFO,"Ascenseur appele. Entre puis appuie sur Y pour partir.");
+    }
+    for(new f=0;f<FLOORS;f++) if(IsPlayerInRangeOfPoint(playerid,1.8,1572.3,LIFT_Y,FloorZ[f]+1.0))
     {
         if(liftMoving) return SendClientMessage(playerid,INFO,"Ascenseur en mouvement, attends son arrivee.");
         if(CallLift(f)) SendClientMessage(playerid,INFO,"Ascenseur appele. Entre puis appuie sur Y pour choisir l'etage.");
