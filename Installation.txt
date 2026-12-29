@@ -142,7 +142,7 @@ Les portes et les cellules sont automatiques (Y pour sortir d'une cellule).
 Le script coupe les entrees d'interieur par defaut de GTA sur toute la carte.
 L'ascenseur dessert le sous-sol (parking), le rez-de-chaussee, deux etages et l'etage 3 (salle de crise).
 Un second ascenseur monte de l'etage 3 a l'heliport.
-Le script utilise 201 objets permanents, plus 300 meubles au maximum par joueur
+Le script utilise 203 objets permanents, plus 300 meubles au maximum par joueur
 (limite du serveur : 1000). Il cree aussi 27 vehicules (VEHICULES a 0 pour
 les enlever).
 Pour recompiler lspd.pwn, garde lspd_meubles.inc dans le meme dossier.
