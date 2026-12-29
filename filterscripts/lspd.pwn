@@ -11,7 +11,7 @@
 #define INFO           0xBCE7FFFF
 
 #define TEXTURES_JEU   1          // textures de GTA sur les meubles sur mesure (0 = textures du pack)
-#define FILES          33
+#define FILES          43
 #define BODY           17
 #define MODEL_CAR      17
 #define MODEL_LANDING  18
@@ -24,6 +24,10 @@
 #define MODEL_YARD     30
 #define MODEL_CAR2     31
 #define MODEL_GATE     32
+#define MODEL_ROOF2    33         // parties peintes ou metalliques : couleurs calculees
+#define MODEL_YARD2    34
+#define MODEL_MIRROR   35         // pieces inversees, derriere les miroirs
+#define MODEL_HIDE     39         // meubles masques a celui qui se regarde
 #define MODEL_GLOW     29         // lumiere volumetrique de l'abri du toit (visible la nuit)
 #define VEHICULES      1          // voitures de police et fourriere du parking (0 = aucune)
 #define DOOR_RANGE     2.0
@@ -32,7 +36,7 @@
 #define NEAR_IN        24.0       // rayon de chargement dans les etages
 #define NEAR_PARK      42.0       // rayon de chargement au parking et sur le toit
 #define FLOORS         5          // 0 rez-de-chaussee, 1 et 2 etages, 3 sous-sol, 4 = etage 3 (sas)
-#define CELLS          11
+#define CELLS          4
 #define LIFT_X         1574.30
 #define LIFT_Y         (-1675.60)
 #define DOOR_X         1555.95
@@ -57,7 +61,8 @@ new const Files[FILES][] =
     "lspd_n0.dff","lspd_n1.dff","lspd_n2.dff","lspd_n3.dff",
     "lspd_m0a.dff","lspd_m0b.dff","lspd_m1a.dff","lspd_m1b.dff","lspd_m2a.dff","lspd_m2b.dff","lspd_m3a.dff","lspd_m3b.dff",
     "lspd_cabine.dff","lspd_palier.dff","lspd_porte.dff","lspd_portev.dff","lspd_grille.dff",
-    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff","lspd_toit.dff","lspd_sas.dff","lspd_lueur.dff","lspd_parvis.dff","lspd_cabine2.dff","lspd_portail.dff"
+    "lspd_p1.dff","lspd_p2.dff","lspd_p3.dff","lspd_p4.dff","lspd_p5.dff","lspd_toit.dff","lspd_sas.dff","lspd_lueur.dff","lspd_parvis.dff","lspd_cabine2.dff","lspd_portail.dff","lspd_toit2.dff","lspd_parvis2.dff",
+    "lspd_reflet0.dff","lspd_reflet1.dff","lspd_reflet2.dff","lspd_reflet3.dff","lspd_cache0.dff","lspd_cache1.dff","lspd_cache2.dff","lspd_cache3.dff"
 };
 new Txd[] = "lspd.txd";
 new const Float:Fixed[BODY][4] =    // x, y, z, distance d'affichage
@@ -90,19 +95,12 @@ new const Float:GatePos[2][4] =   // vantaux de la grille : x, y, z, angle
 };
 new const Float:Cell[CELLS][2] =
 {
-    {1544.0800,-1709.6600},
-    {1546.7800,-1709.6600},
-    {1549.4800,-1709.6600},
-    {1552.1800,-1709.6600},
-    {1554.8800,-1709.6600},
-    {1557.5800,-1709.6600},
-    {1544.0800,-1706.9400},
     {1546.7800,-1706.9400},
     {1549.4800,-1706.9400},
     {1552.1800,-1706.9400},
     {1554.8800,-1706.9400}
 };
-new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, glow, yard, outside[sizeof OutObjects], topDoor[2][2], topCab, gate[sizeof GatePos], gateOpen, roof, sas, fish[FISH], fishDir[FISH], Float:fishY[FISH], Float:fishZ[FISH], cell[CELLS];
+new body[BODY], leaf[2], pane[2], landing[FLOORS][2], cabin, glow, yard, yard2, roof2, outside[sizeof OutObjects], topDoor[2][2], topCab, gate[sizeof GatePos], gateOpen, roof, sas, fish[FISH], fishDir[FISH], Float:fishY[FISH], Float:fishZ[FISH], cell[CELLS];
 new doorLeaf[sizeof Doors][2], bool:doorOpen[sizeof Doors];
 new near_[MAX_PLAYERS][MAX_NEAR]; // meuble+1 dans les 16 bits hauts, objet joueur dans les 16 bits bas
 new nearCount[MAX_PLAYERS], nearTurn;
@@ -111,8 +109,15 @@ new parked[sizeof Cars];
 #endif
 new Text3D:label[FLOORS+CELLS+2];
 new cellOpen[CELLS], cellHold[CELLS], entryOpen, liftFloor, liftTarget, liftMoving, topAt, topMoving, ready, entryTimer, liftTimer, topTimer;
-new txtEntry[]="EntryTick", txtLift[]="LiftGo", txtTop[]="TopGo", txtInt[]="i";
+// Miroirs. Le mur est ouvert derriere la glace : on y voit la piece inversee (modele calcule), ses objets
+// inverses et un acteur qui recopie le joueur. Le tout est cree pour celui qui est dans la piece.
+#define TWIN_TIME      70         // rafraichissement du double, en ms
+#define TWIN_RANGE     6.0        // distance au miroir a partir de laquelle le double apparait
+new mirSet[MAX_PLAYERS], mirRoom[MAX_PLAYERS], mirObj[MAX_PLAYERS][MIR_MAX], mirDoor[MAX_PLAYERS][MIR_DOORS][2], mirHide[MAX_PLAYERS][MIRRORS];
+new twin[MAX_PLAYERS], twinMove[MAX_PLAYERS], twinStill[MAX_PLAYERS], Float:twinPos[MAX_PLAYERS][3], Float:twinAng[MAX_PLAYERS], mirCount, mirTimer;
+new txtMirror[]="MirrorTick", txtEntry[]="EntryTick", txtLift[]="LiftGo", txtTop[]="TopGo", txtInt[]="i";
 forward EntryTick();
+forward MirrorTick();
 forward LiftGo(stage);
 forward TopGo(stage);
 forward BaladeLspdStatus();
@@ -164,6 +169,7 @@ stock MoveDoor(d,bool:open)
         LeafPos(d,i,open,x,y);
         MoveObject(doorLeaf[d][i],x,y,FloorZ[Doors[d][0]],2.4);
     }
+    if(mirCount) for(new p=0;p<MAX_PLAYERS;p++) if(mirSet[p]) for(new q=0;q<MIR_DOORS;q++) if(MirDoors[mirSet[p]-1][q]==d) MirrorDoor(p,q,true);
 }
 stock MoveCell(c,open)
 {
@@ -249,6 +255,133 @@ public OnObjectMoved(objectid)
     else for(new k=0;k<FISH;k++) if(objectid==fish[k]) { SwimFish(k,0); break; }
     return 1;
 }
+stock bool:InMir(const Float:b[6],Float:x,Float:y,Float:z) return (x>b[0] && x<b[1] && y>b[2] && y<b[3] && z>b[4] && z<b[5]);
+stock Reflect(k,&Float:x,&Float:y)
+{
+    if(MirAxis[k]) y=2.0*MirPlane[k]-y;
+    else x=2.0*MirPlane[k]-x;
+}
+stock MirrorDoor(playerid,q,bool:move)
+{
+    new k=mirSet[playerid]-1, d=MirDoors[k][q], Float:x, Float:y, Float:a;
+    for(new i=0;i<=Doors[d][3];i++)
+    {
+        LeafPos(d,i,doorOpen[d],x,y);
+        Reflect(k,x,y);
+        if(move) { if(mirDoor[playerid][q][i]) MovePlayerObject(playerid,mirDoor[playerid][q][i],x,y,FloorZ[Doors[d][0]]+0.012,2.4); continue; }
+        a=(Doors[d][2]?0.0:90.0)+(((Doors[d][3] && i) || (!Doors[d][3] && Doors[d][4]>0)) ? 180.0 : 0.0);
+        a=MirAxis[k] ? (0.0-a) : (180.0-a);
+        mirDoor[playerid][q][i]=CreatePlayerObject(playerid,FIRST_LSPD-MODEL_LEAF-Doors[d][1],x,y,FloorZ[Doors[d][0]]+0.012,0.0,0.0,a,60.0);
+    }
+}
+stock TwinOff(playerid)
+{
+    if(twin[playerid]) { DestroyActor(twin[playerid]-1); twin[playerid]=0; }
+}
+stock MirrorOff(playerid)
+{
+    TwinOff(playerid);
+    if(!mirSet[playerid]) return;
+    if(mirRoom[playerid]) DestroyPlayerObject(playerid,mirRoom[playerid]);
+    for(new i=0;i<MIR_MAX;i++) if(mirObj[playerid][i]) { DestroyPlayerObject(playerid,mirObj[playerid][i]); mirObj[playerid][i]=0; }
+    for(new q=0;q<MIR_DOORS;q++) for(new i=0;i<2;i++) if(mirDoor[playerid][q][i]) { DestroyPlayerObject(playerid,mirDoor[playerid][q][i]); mirDoor[playerid][q][i]=0; }
+    mirRoom[playerid]=0; mirSet[playerid]=0; mirCount--;
+}
+stock MirrorOn(playerid,k)
+{
+    mirSet[playerid]=k+1; mirCount++;
+    mirRoom[playerid]=CreatePlayerObject(playerid,FIRST_LSPD-MODEL_MIRROR-k,MirPivot[k][0],MirPivot[k][1],MirPivot[k][2],0.0,0.0,0.0,60.0);
+    for(new i=MirStart[k],n=0;i<MirStart[k+1] && n<MIR_MAX;i++,n++) mirObj[playerid][n]=CreatePlayerObject(playerid,MirObjects[i],MirPos[i][0],MirPos[i][1],MirPos[i][2],0.0,0.0,MirPos[i][3],60.0);
+    for(new q=0;q<MIR_DOORS;q++) if(MirDoors[k][q]>=0) MirrorDoor(playerid,q,false);
+}
+// zone de vue d'un miroir, et meubles de la piece voisine a masquer
+stock MirrorZone(playerid,Float:x,Float:y,Float:z)
+{
+    new want;
+    for(new k=0;k<MIRRORS;k++) if(InMir(MirView[k],x,y,z)) { want=k+1; break; }
+    if(want!=mirSet[playerid])
+    {
+        MirrorOff(playerid);
+        if(want) MirrorOn(playerid,want-1);
+    }
+    for(new k=0;k<MIRRORS;k++)
+    {
+        if(!MirHidden[k]) continue;
+        new bool:see=(want!=k+1 && floatabs(x-MirPivot[k][0])<45.0 && floatabs(y-MirPivot[k][1])<45.0 && z>10.0 && z<40.0);
+        if(see==(mirHide[playerid][k]!=0)) continue;
+        if(see) mirHide[playerid][k]=CreatePlayerObject(playerid,FIRST_LSPD-MODEL_HIDE-k,MirPivot[k][0],MirPivot[k][1],MirPivot[k][2],0.0,0.0,0.0,80.0);
+        else { DestroyPlayerObject(playerid,mirHide[playerid][k]); mirHide[playerid][k]=0; }
+    }
+}
+stock MirrorReset(playerid,bool:remove)
+{
+    if(remove)
+    {
+        MirrorOff(playerid);
+        for(new k=0;k<MIRRORS;k++) if(mirHide[playerid][k]) DestroyPlayerObject(playerid,mirHide[playerid][k]);
+    }
+    else
+    {
+        TwinOff(playerid);
+        if(mirSet[playerid]) mirCount--;
+        mirSet[playerid]=0; mirRoom[playerid]=0;
+        for(new i=0;i<MIR_MAX;i++) mirObj[playerid][i]=0;
+        for(new q=0;q<MIR_DOORS;q++) mirDoor[playerid][q][0]=mirDoor[playerid][q][1]=0;
+    }
+    for(new k=0;k<MIRRORS;k++) mirHide[playerid][k]=0;
+}
+// le double : meme peau, position et regard symetriques, marche ou course quand le joueur se deplace
+public MirrorTick()
+{
+    if(!mirCount) return 1;
+    new bool:busy[MIRRORS], Float:x, Float:y, Float:z, Float:a, Float:d;
+    for(new i=0;i<MAX_PLAYERS;i++) if(IsPlayerConnected(i))
+    {
+        GetPlayerPos(i,x,y,z);
+        for(new k=0;k<MIRRORS;k++) if(InMir(MirBox[k],x,y,z)) busy[k]=true; // quelqu'un est vraiment dans la piece voisine
+    }
+    for(new i=0;i<MAX_PLAYERS;i++)
+    {
+        if(!mirSet[i] || !IsPlayerConnected(i)) continue;
+        new k=mirSet[i]-1;
+        GetPlayerPos(i,x,y,z);
+        GetPlayerFacingAngle(i,a);
+        d=floatabs((MirAxis[k]?y:x)-MirPlane[k]);
+        Reflect(k,x,y);
+        a=MirAxis[k] ? (180.0-a) : (0.0-a);
+        if(a<0.0) a+=360.0;
+        if(busy[k] || d>TWIN_RANGE || GetPlayerState(i)!=PLAYER_STATE_ONFOOT || !InMir(MirBox[k],x,y,z)) { TwinOff(i); continue; }
+        if(!twin[i])
+        {
+            new skin=GetPlayerCustomSkin(i);
+            if(skin<=0) skin=GetPlayerSkin(i);
+            new id=CreateActor(skin,x,y,z,a);
+            if(id==INVALID_ACTOR_ID || id<0) continue;
+            SetActorInvulnerable(id,true);
+            twin[i]=id+1; twinMove[i]=0; twinStill[i]=0;
+            twinPos[i][0]=x; twinPos[i][1]=y; twinPos[i][2]=z; twinAng[i]=a;
+            continue;
+        }
+        new Float:step=floatsqroot((x-twinPos[i][0])*(x-twinPos[i][0])+(y-twinPos[i][1])*(y-twinPos[i][1])), mode;
+        if(step>0.012 || floatabs(z-twinPos[i][2])>0.02)
+        {
+            SetActorPos(twin[i]-1,x,y,z);
+            twinPos[i][0]=x; twinPos[i][1]=y; twinPos[i][2]=z;
+            twinStill[i]=0;
+            mode=(step>0.36) ? 2 : ((step>0.03) ? 1 : twinMove[i]);
+        }
+        else mode=(++twinStill[i]>=4) ? 0 : twinMove[i];
+        if(floatabs(a-twinAng[i])>1.0) { SetActorFacingAngle(twin[i]-1,a); twinAng[i]=a; }
+        if(mode!=twinMove[i])
+        {
+            twinMove[i]=mode;
+            if(mode==2) ApplyActorAnimation(twin[i]-1,"PED","RUN_player",4.1,1,0,0,0,0);
+            else if(mode==1) ApplyActorAnimation(twin[i]-1,"PED","WALK_player",4.1,1,0,0,0,0);
+            else ClearActorAnimations(twin[i]-1);
+        }
+    }
+    return 1;
+}
 // Mobilier : cree pour chaque joueur, a son niveau et autour de lui seulement.
 // Le client et le serveur plafonnent a 1000 objets : tout charger d'un coup fait planter le jeu.
 stock PropFloor(Float:x,Float:y,Float:z)
@@ -279,7 +412,7 @@ stock PropsNear(playerid,Float:x,Float:y,Float:z)
         if(k>=first && k<last)
         {
             a=GamePos[k][0]-x; b=GamePos[k][1]-y;
-            if(a*a+b*b<far) { have[k-first]=true; continue; }
+            if(a*a+b*b<far && !(mirSet[playerid] && InMir(MirBox[mirSet[playerid]-1],GamePos[k][0],GamePos[k][1],GamePos[k][2]))) { have[k-first]=true; continue; }
         }
         DestroyPlayerObject(playerid,near_[playerid][s]&0xFFFF);
         near_[playerid][s]=0;
@@ -294,6 +427,7 @@ stock PropsNear(playerid,Float:x,Float:y,Float:z)
             if(have[k-first]) continue;
             a=GamePos[k][0]-x; b=GamePos[k][1]-y;
             if(a*a+b*b>=lim) continue;
+            if(mirSet[playerid] && InMir(MirBox[mirSet[playerid]-1],GamePos[k][0],GamePos[k][1],GamePos[k][2])) continue;
             if(left<=0 || nearCount[playerid]>=MAX_NEAR) return 1;
             while(slot<MAX_NEAR && near_[playerid][slot]) slot++;
             if(slot>=MAX_NEAR) return 1;
@@ -314,6 +448,7 @@ public EntryTick()
     {
         if(!IsPlayerConnected(i)) continue;
         GetPlayerPos(i,x,y,z);
+        MirrorZone(i,x,y,z);
         if((i&1)==nearTurn) PropsNear(i,x,y,z);
         if(z>11.0 && z<17.0)
         {
@@ -376,6 +511,8 @@ public OnFilterScriptInit()
     }
     glow=CreateObject(FIRST_LSPD-MODEL_GLOW,TOP_X,-1684.6,ROOF_Z,0.0,0.0,0.0,250.0);
     yard=CreateObject(FIRST_LSPD-MODEL_YARD,1555.0,-1650.0,12.4,0.0,0.0,0.0,300.0);
+    yard2=CreateObject(FIRST_LSPD-MODEL_YARD2,1555.0,-1650.0,12.4,0.0,0.0,0.0,300.0);
+    roof2=CreateObject(FIRST_LSPD-MODEL_ROOF2,1568.0,-1685.0,27.4,0.0,0.0,0.0,300.0);
     for(new i=0;i<sizeof OutObjects;i++) outside[i]=CreateObject(OutObjects[i],OutPos[i][0],OutPos[i][1],OutPos[i][2],0.0,0.0,OutPos[i][3],180.0);
     roof=CreateObject(FIRST_LSPD-MODEL_ROOF,1568.0,-1685.0,27.4,0.0,0.0,0.0,300.0);
     for(new f=0;f<FLOORS;f++)
@@ -412,6 +549,7 @@ public OnFilterScriptInit()
 #endif
     for(new i=0;i<MAX_PLAYERS;i++) if(IsPlayerConnected(i)) RemoveLspd(i);
     entryTimer=SetTimer(txtEntry,250,true);
+    mirTimer=SetTimer(txtMirror,TWIN_TIME,true);
     ready=1;
     for(new i=0;i<BODY;i++) if(!body[i] || body[i]==INVALID_OBJECT_ID) ready=0;
     for(new d=0;d<sizeof Doors;d++) for(new i=0;i<=Doors[d][3];i++) if(!doorLeaf[d][i] || doorLeaf[d][i]==INVALID_OBJECT_ID) ready=0;
@@ -421,10 +559,11 @@ public OnFilterScriptInit()
 public OnFilterScriptExit()
 {
     if(entryTimer) KillTimer(entryTimer);
+    if(mirTimer) KillTimer(mirTimer);
     if(liftTimer) KillTimer(liftTimer);
     if(topTimer) KillTimer(topTimer);
     ready=0;
-    for(new i=0;i<MAX_PLAYERS;i++) if(IsPlayerConnected(i)) PropsClear(i);
+    for(new i=0;i<MAX_PLAYERS;i++) if(IsPlayerConnected(i)) { MirrorReset(i,true); PropsClear(i); }
     for(new i=0;i<BODY;i++) DestroyObject(body[i]);
     for(new i=0;i<2;i++) { DestroyObject(leaf[i]); DestroyObject(pane[i]); }
     for(new f=0;f<FLOORS;f++) for(new i=0;i<2;i++) DestroyObject(landing[f][i]);
@@ -433,6 +572,8 @@ public OnFilterScriptExit()
     DestroyObject(sas);
     DestroyObject(glow);
     DestroyObject(yard);
+    DestroyObject(yard2);
+    DestroyObject(roof2);
     for(new i=0;i<sizeof OutObjects;i++) DestroyObject(outside[i]);
     DestroyObject(topCab);
     for(new e=0;e<2;e++) for(new i=0;i<2;i++) DestroyObject(topDoor[e][i]);
@@ -449,12 +590,14 @@ public OnFilterScriptExit()
 public OnPlayerConnect(playerid)
 {
     RemoveLspd(playerid);
+    MirrorReset(playerid,false);
     nearCount[playerid]=0;
     for(new i=0;i<MAX_NEAR;i++) near_[playerid][i]=0;
     return 1;
 }
 public OnPlayerDisconnect(playerid,reason)
 {
+    MirrorReset(playerid,false);
     nearCount[playerid]=0;
     for(new i=0;i<MAX_NEAR;i++) near_[playerid][i]=0;
     return 1;
