@@ -147,3 +147,11 @@ Le script utilise 129 objets permanents, plus 300 meubles au maximum par joueur
 les enlever).
 Pour recompiler lspd.pwn, garde lspd_meubles.inc dans le meme dossier.
 Pour desactiver /lspd, mets TELEPORT_CMD a 0 dans lspd.pwn et recompile.
+
+Decorations automatiques de Los Santos
+--------------------------------------
+Fichiers : filterscripts/noelmap.amx, plugins/streamer.dll et plugins/streamer.so.
+Lance python configurer.py serveur arrete : il ajoute streamer a
+pawn.legacy_plugins dans config.json. Balade charge noelmap au demarrage.
+/noeltp : visiter les decorations. /noelmap : les retirer ou les remettre (RCON).
+Quantites : NB_LAMPES, NB_RUES et NB_SOL dans noelmap.pwn.

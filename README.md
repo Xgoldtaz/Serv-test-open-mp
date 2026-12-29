@@ -10,6 +10,8 @@ Le gamemode **Balade** démarre à Pershing Square, Los Santos. Choisis « Spawn
 | `/retirer` | Retirer ton véhicule |
 | `/ls`, `/sf`, `/lv` | Aller à Los Santos, San Fierro ou Las Venturas |
 | `/jour`, `/nuit` | Régler ton heure personnelle |
+| `/noeltp` | Visiter une par une les décorations automatiques |
+| `/noelmap` | Retirer ou remettre les décorations automatiques (admin RCON) |
 | `/lspd` | Aller devant le commissariat de Los Santos |
 | `/aide` | Afficher les commandes |
 
@@ -28,6 +30,17 @@ Pour changer de ville ou demander un véhicule, mets-toi à pied dans un endroit
 Balade lance `loadfs noel` depuis `OnGameModeInit` si le script est absent. Garde **les deux AMX à jour** et laisse `filterscripts/noel.amx` dans son dossier. Une seconde après le démarrage, vérifie le message `[Balade] noel.amx actif.` dans la console. Un redémarrage de Balade conserve le script déjà chargé.
 
 Pour migrer, serveur arrêté, remplace les deux AMX et relance `python configurer.py`. Le script retire les entrées de Noël de `pawn.side_scripts` quand Balade assure le chargement. Les autres entrées restent en place. Avec `--garder-gamemode` et un autre mode, Noël reste dans la configuration. Garde `scriptfiles/noel.db`.
+
+## Décorations automatiques de Los Santos
+
+Le filterscript `noelmap` place environ 1 000 décorations de `/noel` dans Los Santos : 900 sur les lampadaires (parmi 2 207), 33 traverses au-dessus des rues et 75 modèles au sol. Les lampadaires et les modèles sont tirés au hasard à chaque démarrage.
+
+- **Plugin streamer obligatoire** : la version 2.9.6 est dans `plugins/` (Windows et Linux). `python configurer.py` l’ajoute à `pawn.legacy_plugins`. À la main, mets `"legacy_plugins": ["streamer"]` dans la section `pawn` de `config.json`. Sans lui, seul `noelmap` ne se charge pas.
+- Balade le charge au démarrage. Vérifie le message `[NoelMap] … decorations` dans la console.
+- Ces décorations ne sont pas dans `noel.db` et ne comptent pas dans la limite de 200 placements. Elles laissent la place libre autour de tes placements `/noel` existants. Après un nouvel ajout, le prochain tirage en tient compte.
+- Les LED sont animées par `noel.pwn`, de 20 h à 6 h, pour 32 décorations automatiques au plus par joueur.
+- Les quantités se règlent en haut de `noelmap.pwn` (`NB_LAMPES`, `NB_RUES`, `NB_SOL`). La table `Mat` règle le centrage et la hauteur pour chaque type de lampadaire.
+- Pour recompiler, il faut `streamer.inc` ([samp-streamer-plugin](https://github.com/samp-incognito/samp-streamer-plugin)).
 
 ## Commissariat LSPD
 
